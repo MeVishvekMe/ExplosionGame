@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -28,6 +27,17 @@ public class PlayerMechanics : MonoBehaviour {
     private TextMeshProUGUI banner;
     private TextMeshProUGUI power;
     private Sprite floorSprite;
+    private GameGraphics graphics;
+
+    private GameGraphics GraphicsOptions {
+        get {
+            if (graphics == null) {
+                graphics = GetComponent<GameGraphics>();
+                if (graphics == null) graphics = gameObject.AddComponent<GameGraphics>();
+            }
+            return graphics;
+        }
+    }
 
     public Camera mainCam;
     public float moveSpeed;
@@ -44,18 +54,16 @@ public class PlayerMechanics : MonoBehaviour {
 #if UNITY_WEBGL && !UNITY_EDITOR
     private AudioSource[] effects;
     private float[] baseVolumes;
-    [DllImport("__Internal")]
-    private static extern void SurvivalState(int ended, int kills, int currentWave, int best);
 #endif
 
     private void Awake() {
-        Time.timeScale = 1f;
         isMoving = false;
         body = GetComponent<Rigidbody2D>();
         body.linearDamping = 0f;
         body.freezeRotation = true;
         animator = GetComponent<Animator>();
         playerSprite = GetComponent<SpriteRenderer>();
+        graphics = GraphicsOptions;
         health = healthSlider.maxValue;
         healthSlider.value = health;
         dashUI.SetActive(true);
@@ -65,15 +73,6 @@ public class PlayerMechanics : MonoBehaviour {
         power = Label("Power", 112, 28);
         banner = Label("Bonus", 232, 46);
         CreateFloor();
-    }
-
-    private void Start() {
-#if UNITY_WEBGL && !UNITY_EDITOR
-        WebGLInput.captureAllKeyboardInput = false;
-        SurvivalState(0, 0, 1, PlayerPrefs.GetInt(BestKey));
-#else
-        SetPaused(started ? 0 : 1);
-#endif
     }
 
     private TextMeshProUGUI Label(string title, float top, int size) {
@@ -107,6 +106,7 @@ public class PlayerMechanics : MonoBehaviour {
         floorSprite = Sprite.Create(tile, new Rect(0, 0, side, side), Vector2.one * 0.5f, 16, 0, SpriteMeshType.FullRect);
         var floor = new GameObject("Arena grid").AddComponent<SpriteRenderer>();
         floor.sprite = floorSprite;
+        if (playerSprite != null && playerSprite.sharedMaterial != null) floor.sharedMaterial = playerSprite.sharedMaterial;
         floor.sortingOrder = -100;
         floor.drawMode = SpriteDrawMode.Tiled;
         floor.size = new Vector2(400, 200);
@@ -161,7 +161,14 @@ public class PlayerMechanics : MonoBehaviour {
     public void SetEffects(float volume) {
 #if UNITY_WEBGL && !UNITY_EDITOR
         if (effects == null) {
-            effects = FindObjectsByType<AudioSource>();
+            var all = FindObjectsByType<AudioSource>(FindObjectsInactive.Include);
+            var list = new System.Collections.Generic.List<AudioSource>();
+            foreach (var audio in all) {
+                // Music is handled separately and ignores listener volume/pause.
+                if (audio == null || audio.loop || audio.ignoreListenerVolume) continue;
+                list.Add(audio);
+            }
+            effects = list.ToArray();
             baseVolumes = new float[effects.Length];
             for (int i = 0; i < effects.Length; i++) baseVolumes[i] = effects[i].volume;
         }
@@ -179,16 +186,27 @@ public class PlayerMechanics : MonoBehaviour {
     }
 
     [Preserve]
+    public void SetRenderScalePercent(float percent) {
+        GraphicsOptions.SetRenderScalePercent(percent);
+    }
+
+    [Preserve]
+    public void SetBloom(int enabledFlag) {
+        GraphicsOptions.SetBloom(enabledFlag);
+    }
+
+    [Preserve]
+    public void SetVignette(int enabledFlag) {
+        GraphicsOptions.SetVignette(enabledFlag);
+    }
+
+    [Preserve]
     public void RestartRun() {
         AudioListener.pause = false;
         SceneManager.LoadScene(gameObject.scene.buildIndex);
     }
 
     private void Update() {
-#if !UNITY_WEBGL || UNITY_EDITOR
-        if (!gameOver && Input.GetKeyDown(KeyCode.Escape)) SetPaused(Time.timeScale == 0f ? 0 : 1);
-        if (gameOver && (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Return))) RestartRun();
-#endif
         if (Time.timeScale == 0f || gameOver) return;
         if (bannerUntil > 0 && Time.time >= bannerUntil) {
             banner.text = "";
@@ -266,35 +284,8 @@ public class PlayerMechanics : MonoBehaviour {
             PlayerPrefs.SetInt(BestKey, best);
             PlayerPrefs.Save();
         }
-#if UNITY_WEBGL && !UNITY_EDITOR
-        SurvivalState(1, score, wave, best);
-#endif
+        if (GameMenu.Instance != null) GameMenu.Instance.ShowGameOver(score, wave, best);
     }
-
-#if !UNITY_WEBGL || UNITY_EDITOR
-    private static bool started;
-    private void OnGUI() {
-        if (Time.timeScale != 0f) return;
-        GUI.matrix = Matrix4x4.Scale(Vector3.one * (Screen.height / 720f));
-        GUILayout.BeginArea(new Rect(Screen.width * 360f / Screen.height - 175, 210, 350, 300), GUI.skin.box);
-        GUILayout.Label(gameOver ? $"GAME OVER   /   Wave {wave}   /   Score {score}" : "EXPLOSION GAME");
-        if (GUILayout.Button(gameOver ? "Play again" : started ? "Resume" : "Play", GUILayout.Height(48))) {
-            if (gameOver) RestartRun();
-            else { started = true; SetPaused(0); }
-        }
-        foreach (var audio in GetComponents<AudioSource>()) {
-            if (!audio.loop) continue;
-            audio.ignoreListenerVolume = true;
-            GUILayout.Label("Music");
-            audio.volume = GUILayout.HorizontalSlider(audio.volume, 0, 1);
-        }
-        GUILayout.Label("Sound effects");
-        SetEffects(GUILayout.HorizontalSlider(AudioListener.volume, 0, 1));
-        CameraManager.ShakeEnabled = GUILayout.Toggle(CameraManager.ShakeEnabled, "Camera shake");
-        if (GUILayout.Button("Quit")) Application.Quit();
-        GUILayout.EndArea();
-    }
-#endif
 
     private void OnDestroy() {
         Time.timeScale = 1f;

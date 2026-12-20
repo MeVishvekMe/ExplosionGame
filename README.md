@@ -1,4 +1,4 @@
-# Explosion Game
+# Blast n Dash
 
 Survive waves in a top-down arena. Each kill scores one point and restores your dash. Every fifth kill gives six seconds of Overdrive with unlimited ammunition and double fire rate. Your best completed run is saved locally.
 
@@ -28,7 +28,7 @@ The shared PC quality preset uses the built-in render pipeline. Windows uses Dir
 The default `PROJECT:Explosion` WebGL template fits a centered 16:9 game inside the iframe and fills unused space with black. Set the iframe height using the parent page’s layout. For a borderless player with no bars, give the iframe itself a 16:9 aspect ratio.
 
 ```html
-<iframe src="/game/index.html" title="Explosion Game" allowfullscreen
+<iframe src="/game/index.html" title="Blast n Dash" allowfullscreen
         style="display:block;width:100%;aspect-ratio:16/9;border:0;background:#000"></iframe>
 ```
 

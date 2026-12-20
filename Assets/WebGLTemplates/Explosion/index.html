@@ -2,32 +2,34 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Explosion Game</title>
-<link rel="stylesheet" href="menu.css">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Blast n Dash</title>
 </head>
-<body>
-<main>
-<canvas id="unity-canvas" width="960" height="540" tabindex="0" aria-label="Explosion Game"></canvas>
-</main>
+<body style="margin:0;background:black">
+<canvas id="unity-canvas" tabindex="0" aria-label="Blast n Dash" style="display:block;width:100vw;height:100dvh"></canvas>
 <script src="Build/{{{ LOADER_FILENAME }}}"></script>
 <script>
-const gameConfig = {
+  const gameConfig = {
 #if PROGRESSIVE_ASSET_LOADING
-      primaryDataUrls: {{{ JSON.stringify(PRIMARY_DATA_FILES) }}},
-      secondaryDataUrls: {{{ JSON.stringify(SECONDARY_DATA_FILES) }}},
+    primaryDataUrls: {{{ JSON.stringify(PRIMARY_DATA_FILES) }}},
+    secondaryDataUrls: {{{ JSON.stringify(SECONDARY_DATA_FILES) }}},
 #else
-      dataUrl: "Build/{{{ DATA_FILENAME }}}",
+    dataUrl: "Build/{{{ DATA_FILENAME }}}",
 #endif
-      frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
-      codeUrl: "Build/{{{ CODE_FILENAME }}}",
-      streamingAssetsUrl: "StreamingAssets",
-      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
-      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
-      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
-      devicePixelRatio: 1
-    };
+    frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+    codeUrl: "Build/{{{ CODE_FILENAME }}}",
+    streamingAssetsUrl: "StreamingAssets",
+    companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+    productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+    productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+    devicePixelRatio: 1
+  };
+  const canvas = document.getElementById("unity-canvas");
+  canvas.addEventListener("contextmenu", event => event.preventDefault());
+  createUnityInstance(canvas, gameConfig).then(instance => {
+    window.unityInstance = instance;
+    canvas.focus();
+  }).catch(console.error);
 </script>
-<script src="menu.js"></script>
 </body>
 </html>
