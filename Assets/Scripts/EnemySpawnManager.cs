@@ -1,70 +1,77 @@
-using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using Random = UnityEngine.Random;
 
 public class EnemySpawnManager : MonoBehaviour {
-
     public Camera camera;
-    
-    public List<Vector3> spawnPoints;
-    
     public GameObject Enemy1Prefab;
     public GameObject birbEnemyPrefab;
     public GameObject bigBigPrefab;
-    
-    private float time = 0f;
 
-    private int bigBigSpawnCount = 0;
-    private float timeInterval = 10f;
-    
-    private int rangeLeft = 1;
-    private int rangeRight = 4;
+    private readonly List<Enemy1Behaviour> living = new();
+    private PlayerMechanics player;
+    private int wave;
+    private float angle;
 
-    private void Start() {
-        spawnPoints.Add(new Vector3(0, 0, 0));
-        spawnPoints.Add(new Vector3(0, 0, 0));
-        spawnPoints.Add(new Vector3(0, 0, 0));
-        spawnPoints.Add(new Vector3(0, 0, 0));
+    private IEnumerator Start() {
+        player = FindAnyObjectByType<PlayerMechanics>();
+        angle = Random.Range(0f, 360f);
+        while (true) {
+            wave++;
+            bool rush = wave % 5 == 0;
+            int count = Mathf.Min(3 + wave, 24) + (rush ? 3 : 0);
+            int cap = Mathf.Min(2 + wave, 14);
+            float delay = Mathf.Max(0.55f, 2.15f - wave * 0.15f);
+            player.BeginWave(wave, count, rush);
+            yield return new WaitForSeconds(1.5f);
+
+            for (int i = 0; i < count; i++) {
+                while (CountLiving() >= cap) yield return new WaitForSeconds(0.2f);
+                // A rush alternates flanks with lighter targets. Heavies never open a run.
+                bool heavy = !rush && wave >= 4 && i % 6 == 3;
+                bool flyer = wave >= 2 && (rush ? i % 2 == 1 : i % 4 == 2);
+                var prefab = heavy ? bigBigPrefab : flyer ? birbEnemyPrefab : Enemy1Prefab;
+                angle += rush ? 180f + Random.Range(-15f, 15f) : Random.Range(85f, 165f);
+                Vector2 point = SpawnPoint(angle);
+                var enemy = Instantiate(prefab, point, Quaternion.identity).GetComponent<Enemy1Behaviour>();
+                living.Add(enemy);
+                float pace = Mathf.Min(1.65f, 1f + (wave - 1) * 0.045f);
+                enemy.Configure(pace, rush);
+                if (i + 1 < count) yield return new WaitForSeconds(delay * (rush ? 0.65f : 1f));
+            }
+            while (CountLiving() > 0) yield return new WaitForSeconds(0.15f);
+            // Give the player a safe breather, even if the last flyer just fired.
+            foreach (var shot in GameObject.FindGameObjectsWithTag("EnemyBullet")) Destroy(shot);
+            player.ClearWave(rush ? 25 : 12);
+            yield return new WaitForSeconds(2.25f);
+        }
     }
 
-    private void Update() {
-        Vector3 bottomLeft = camera.ViewportToWorldPoint(new Vector3(0, 0, 0));
-        Vector3 bottomRight = camera.ViewportToWorldPoint(new Vector3(1, 0, 0));
-        Vector3 topRight = camera.ViewportToWorldPoint(new Vector3(1, 1, 0));
-        Vector3 topLeft = camera.ViewportToWorldPoint(new Vector3(0, 1, 0));
-        spawnPoints[0] = bottomLeft;
-        spawnPoints[1] = bottomRight;
-        spawnPoints[2] = topRight;
-        spawnPoints[3] = topLeft;
-        time += Time.deltaTime;
-        if (time >= timeInterval) {
-            int i = 0;
-            while (i < 4) {
-                if (Vector3.Distance(GameObject.Find("Player").transform.position, spawnPoints[i]) > 50f) {
-                    // if (PlayerMechanics.score > 20) {
-                    //     rangeRight = 4;
-                    // }
-                    int randomNumber = Random.Range(rangeLeft, rangeRight);
-                    if (randomNumber == 1) {
-                        Instantiate(birbEnemyPrefab, new Vector3(spawnPoints[i].x, spawnPoints[i].y, 0f), Quaternion.identity);
-                        bigBigSpawnCount++;
-                    }
-                    else if (randomNumber == 2) {
-                        Instantiate(Enemy1Prefab, new Vector3(spawnPoints[i].x, spawnPoints[i].y, 0f), Quaternion.identity);
-                        bigBigSpawnCount++;
-                    }
-                    else if (randomNumber == 3) {
-                        Instantiate(bigBigPrefab, new Vector3(spawnPoints[i].x, spawnPoints[i].y, 0f), Quaternion.identity);
-                        if (bigBigSpawnCount >= 5) {
-                            bigBigSpawnCount = 0;
-                        }
-                    }
-                }
-                i++;
+    private int CountLiving() {
+        living.RemoveAll(enemy => !enemy);
+        return living.Count;
+    }
+
+    private Vector2 SpawnPoint(float degrees) {
+        Vector2 origin = player.transform.position;
+        float radius = Mathf.Clamp(camera.orthographicSize + 6f, 32f, 44f);
+        Vector2 best = Vector2.zero;
+        float bestDistance = -1;
+        for (int i = 0; i < 12; i++) {
+            float a = (degrees + i * 30f) * Mathf.Deg2Rad;
+            Vector2 point = origin + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius;
+            point.x = Mathf.Clamp(point.x, -190, 190);
+            point.y = Mathf.Clamp(point.y, -90, 90);
+            float distance = Vector2.Distance(origin, point);
+            foreach (var enemy in living) {
+                if (enemy) distance = Mathf.Min(distance, Vector2.Distance(point, enemy.transform.position) * 3f);
             }
-            time = 0f;
+            if (distance > bestDistance) {
+                best = point;
+                bestDistance = distance;
+            }
+            if (distance >= 30f) break;
         }
+        return best;
     }
 }

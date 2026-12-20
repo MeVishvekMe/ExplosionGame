@@ -1,25 +1,36 @@
-using System;
+using Unity.Cinemachine;
 using UnityEngine;
-using Cinemachine;
-public class CameraManager : MonoBehaviour {
-    
-    public CinemachineBrain cinemachineBrain;
-    
-    public CinemachineVirtualCamera idleCamera;
-    public CinemachineVirtualCamera movingCamera;
-    
 
-    private void Update() {
-        
-        if (PlayerMechanics.isMoving) {
-            cinemachineBrain.m_DefaultBlend.m_Time = 1f;
-            movingCamera.Priority = 10;
-            idleCamera.Priority = 9;
+public class CameraManager : MonoBehaviour {
+    public CinemachineBrain cinemachineBrain;
+    public CinemachineVirtualCameraBase idleCamera;
+    public CinemachineVirtualCameraBase movingCamera;
+
+    private CinemachineBasicMultiChannelPerlin[] noise;
+    private float shakeUntil;
+    public static bool ShakeEnabled { get; set; } = true;
+
+    private void Start() {
+        noise = GetComponentsInChildren<CinemachineBasicMultiChannelPerlin>(true);
+    }
+
+    public void Shake(float frequency) {
+        if (!ShakeEnabled) return;
+        shakeUntil = Time.time + 0.1f;
+        foreach (var channel in noise) {
+            channel.AmplitudeGain = 4f;
+            channel.FrequencyGain = frequency;
         }
-        else {
-            cinemachineBrain.m_DefaultBlend.m_Time = 2f;
-            idleCamera.Priority = 10;
-            movingCamera.Priority = 9;
+    }
+
+    private void LateUpdate() {
+        bool moving = PlayerMechanics.isMoving;
+        cinemachineBrain.DefaultBlend.Time = moving ? 1f : 2f;
+        movingCamera.Priority = moving ? 10 : 9;
+        idleCamera.Priority = moving ? 9 : 10;
+        if (shakeUntil > 0f && Time.time >= shakeUntil) {
+            foreach (var channel in noise) channel.AmplitudeGain = 0f;
+            shakeUntil = 0f;
         }
     }
 }

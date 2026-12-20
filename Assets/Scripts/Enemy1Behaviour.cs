@@ -1,46 +1,86 @@
-using System;
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class Enemy1Behaviour : MonoBehaviour {
-
-    private Transform playerTransform;
-    private Rigidbody2D _rb;
-
-    private int bulletHitCount = 0;
-
     public float moveSpeed;
     public ParticleSystem destroyPS;
 
-    private EnemyDestroyPlayer enemyDestroyPlayer;
-    
-    private void Start() {
-        playerTransform = GameObject.FindWithTag("Player").transform;
-        _rb = GetComponent<Rigidbody2D>();
-        enemyDestroyPlayer = GameObject.Find("EnemyDestroyAudioPlayer").GetComponent<EnemyDestroyPlayer>();
+    protected virtual int HitsToKill => 2;
+    protected virtual float SpeedGain => 0f;
+    protected virtual GameObject Projectile => null;
+    protected virtual Transform Muzzle => null;
+    protected virtual float ShotSpeed => 0f;
+
+    private PlayerMechanics player;
+    private EnemyDestroyPlayer audioPlayer;
+    private Rigidbody2D body;
+    private SpriteRenderer sprite;
+    private Color original;
+    private float shotTimer;
+    private float strafe;
+    private int hits;
+
+    protected void Awake() {
+        player = FindAnyObjectByType<PlayerMechanics>();
+        audioPlayer = FindAnyObjectByType<EnemyDestroyPlayer>();
+        body = GetComponent<Rigidbody2D>();
+        sprite = GetComponent<SpriteRenderer>();
+        original = sprite.color;
+        strafe = Random.value < 0.5f ? 1f : -1f;
+        shotTimer = Random.Range(2.6f, 4.1f);
     }
 
-    private void OnCollisionEnter2D(Collision2D other) {
-        if (other.gameObject.CompareTag("Bullet")) {
-            if (bulletHitCount == 2) {
-                ParticleSystem ps = Instantiate(destroyPS, transform.position, Quaternion.identity);
-                ps.Play();
-                Destroy(ps, 2f);
-                PlayerMechanics.score++;
-                enemyDestroyPlayer.playAudio();
-                PlayerMechanics.canDash = true;
-                Destroy(gameObject);
-            }
-            Destroy(other.gameObject);
-            transform.localScale += new Vector3(0.5f, 0.5f, 0.5f);
-            bulletHitCount++;
+    public void Configure(float pace, bool rush) {
+        moveSpeed *= pace * (rush ? 1.1f : 1f);
+    }
+
+    protected void OnCollisionEnter2D(Collision2D collision) {
+        if (!collision.gameObject.CompareTag("Bullet")) return;
+        Destroy(collision.gameObject);
+        Hit();
+    }
+
+    public void Hit() {
+        if (!enabled) return;
+        if (++hits < HitsToKill) {
+            transform.localScale += Vector3.one * 0.15f;
+            moveSpeed += SpeedGain;
+            return;
         }
+
+        enabled = false;
+        var effect = Instantiate(destroyPS, transform.position, Quaternion.identity);
+        effect.Play();
+        Destroy(effect.gameObject, 2f);
+        player.RecordKill();
+        audioPlayer.playAudio();
+        Destroy(gameObject);
     }
 
-    private void Update() {
-        float angle = Mathf.Atan2((transform.position.y - playerTransform.position.y), (transform.position.x - playerTransform.position.x)) * Mathf.Rad2Deg;
-        transform.rotation = Quaternion.Euler(0f, 0f, angle + 90f);
-        _rb.velocity = transform.up * (moveSpeed * Time.deltaTime);
+    protected void FixedUpdate() {
+        Vector2 delta = (Vector2)player.transform.position - body.position;
+        Vector2 direction = delta.normalized;
+        body.rotation = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f;
+        if (!Projectile) {
+            body.linearVelocity = direction * moveSpeed;
+            return;
+        }
+
+        // Ranged enemies circle at a distance and telegraph their next shot.
+        float range = delta.magnitude;
+        float approach = Mathf.Clamp((range - 17f) / 7f, -0.6f, 1f);
+        body.linearVelocity = (direction * approach + Vector2.Perpendicular(direction) * (strafe * 0.38f)) * moveSpeed;
+        if (range > 35f || range < 7f) {
+            shotTimer = Mathf.Max(0.65f, shotTimer);
+            sprite.color = original;
+            return;
+        }
+        shotTimer -= Time.fixedDeltaTime;
+        sprite.color = shotTimer < 0.55f ? new Color(1f, 0.55f, 0.2f) : original;
+        if (shotTimer > 0f) return;
+        shotTimer = Random.Range(2.7f, 4.3f);
+        strafe *= -1f;
+        var shot = Instantiate(Projectile, Muzzle.position, Muzzle.rotation);
+        shot.GetComponent<Rigidbody2D>().linearVelocity = direction * ShotSpeed;
+        Destroy(shot, 3f);
     }
 }
