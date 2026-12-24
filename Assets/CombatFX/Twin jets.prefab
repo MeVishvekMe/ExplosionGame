@@ -118,8 +118,8 @@ Transform:
   m_GameObject: {fileID: 826910831694647583}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.65, y: -0.33, z: 0}
-  m_LocalScale: {x: 3.1, y: 1.2, z: 1}
+  m_LocalPosition: {x: -0.65, y: -0.43, z: 0}
+  m_LocalScale: {x: 3.4, y: 1.4, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 9205074793711548517}
@@ -174,7 +174,7 @@ SpriteRenderer:
   m_SortingOrder: 1
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: 60d9ddde84a1344e5a554ec2ddc2e39f, type: 3}
-  m_Color: {r: 0, g: 0.8745098, b: 1, a: 0.7529412}
+  m_Color: {r: 0, g: 0.8745098, b: 1, a: 0.64}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -302,8 +302,8 @@ Transform:
   m_GameObject: {fileID: 3201086568450573368}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.65, y: -0.33, z: 0}
-  m_LocalScale: {x: 3.1, y: 1.2, z: 1}
+  m_LocalPosition: {x: 0.65, y: -0.43, z: 0}
+  m_LocalScale: {x: 3.4, y: 1.4, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 9205074793711548517}
@@ -358,7 +358,7 @@ SpriteRenderer:
   m_SortingOrder: 1
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: 60d9ddde84a1344e5a554ec2ddc2e39f, type: 3}
-  m_Color: {r: 0, g: 0.8745098, b: 1, a: 0.7529412}
+  m_Color: {r: 0, g: 0.8745098, b: 1, a: 0.64}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -429,7 +429,7 @@ MonoBehaviour:
       time: 0
       value: 1
       inSlope: 0
-      outSlope: -1
+      outSlope: 0
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
@@ -437,7 +437,7 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 1
       value: 0
-      inSlope: -1
+      inSlope: 0
       outSlope: 0
       tangentMode: 0
       weightedMode: 0
@@ -475,6 +475,7 @@ MonoBehaviour:
   - {fileID: 6780150003655935487}
   maxLength: 10
   engineOffset: 1.35
+  dashSpark: {fileID: 21300000, guid: 08b3c20c9402245c69b0769ee193c73a, type: 3}
   flash: {fileID: 0}
   shockwave: {fileID: 0}
   fragments: []

@@ -18,7 +18,7 @@ Check that cycling in either direction wraps, Settings preserves the preview and
 
 The [bottom console](ui.md#gameplay-hud) is editable in GameScene. Firing uses a fixed emitter at the drone nose. The shotgun, weapon switching, weapon animations and visible gun have been removed from play. Legacy source assets remain in the project.
 
-## Try three runs
+## Try four runs
 
 Open GameScene, press Play and start a run. Clear wave one. Choose with a click or left/right and Enter. Try a different card each run.
 
@@ -26,9 +26,10 @@ Open GameScene, press Play and start a run. Clear wave one. Choose with a click 
 | --- | --- |
 | Wake Mine | Lead a wounded chaser toward you and dash away. The white circle arms yellow after 0.35 s. It hits once per enemy within 4 units when triggered. A new dash replaces it. It expires 3 s after placement. |
 | Quick Hands | Empty the six-round magazine. The pistol reloads in 0.8 s instead of 1 s. Try R after firing one shot. |
-| Wide Arc | Aim toward a ranged Watcher shot and press F. The circle stays centered 4 units ahead and grows from radius 5 to 6.5 for hits and blocks. |
+| Wide Arc | Aim toward a ranged Watcher shot and press F. The hit area stays centered 4 units ahead and grows from radius 5 to 6.5 for hits and blocks. |
+| Wide View | Check that the view smoothly widens by 40% after selection and returns to the original zoom on retry. |
 
-Hold fire through the first clear. Confirm the draft waits for release. Pause with Esc, enter Settings, return, switch tabs and resume. Check that the focused card survives. Hold the selecting click and verify no shot fires on return. Clear wave two without another pick. Retry after defeat and verify the item is gone.
+Check that moving, stopping and dashing keep the same zoom before and after each pick. Hold fire through the first clear. Confirm the draft waits for release. Pause with Esc, enter Settings, return, switch tabs and resume. Check that the focused card survives. Hold the selecting click and verify no shot fires on return. Clear wave two without another pick. Retry after defeat and verify the item is gone.
 
 ## Verification and feedback
 

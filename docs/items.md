@@ -1,5 +1,7 @@
 # Seven choices, nine items
 
+**Future slash upgrades** — [Solar Cleaver and Twin Fangs](effects.md#slash-weapons) are playable through the Inspector. Keep Frost Edge as the starting weapon. When the draft gains weapon upgrades, apply one replacement style for the run through PlayerMechanics. The current draft offers Wake Mine, Quick Hands, Wide Arc and Wide View.
+
 > The current prototype uses only the drone pistol. References below to shotgun perks, pellets and weapon switching are historical design notes and are excluded from the current build.
 
 > [Current prototype](prototype.md) · Endless waves, one choice after the first clear, separate best. The timed schedule and seven picks are deferred.

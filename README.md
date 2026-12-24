@@ -2,7 +2,7 @@
 
 [Development handoff and setup](docs/handoff.md) · [Editable VFX and DOTween](docs/effects.md)
 
-Survive waves in a top-down arena. Each kill scores one point and restores your dash. Clear wave one to choose Wake Mine, Quick Hands or Wide Arc for the rest of the run. The prototype saves a separate local best.
+Survive waves in a top-down arena. Each kill scores one point and restores your dash. Clear wave one to choose Wake Mine, Quick Hands, Wide Arc or Wide View for the rest of the run. The prototype saves a separate local best.
 
 [First-clear playtest and upgrade details](docs/prototype.md)
 

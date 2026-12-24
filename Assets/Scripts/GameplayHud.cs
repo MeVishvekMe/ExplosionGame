@@ -36,11 +36,14 @@ public sealed class GameplayHud : MonoBehaviour {
     public Color readyColor, waitingColor;
     public GameObject upgradeIcon;
     private int lastAmmo = -1, lastReload = -1;
+    private RectTransform reloadPanel, reloadProgress;
+    private Camera playerCamera;
     [Min(0)] public float announcementDuration = .18f;
     private Tween entrance;
     private float bannerEnd;
 
     private void OnDisable() {
+        if (reloadPanel) reloadPanel.gameObject.SetActive(false);
         entrance?.Kill();
         banner.alpha = 1;
     }
@@ -94,6 +97,46 @@ public sealed class GameplayHud : MonoBehaviour {
         }
     }
 
+    private void CreateReloadPanel() {
+        playerCamera = pilot.GetComponent<PlayerMechanics>().mainCam;
+        var panel = new GameObject("Player reload", typeof(Image)).GetComponent<Image>();
+        panel.raycastTarget = false;
+        panel.color = new Color32(10, 20, 38, 240);
+        reloadPanel = panel.rectTransform;
+        reloadPanel.SetParent(transform, false);
+        reloadPanel.pivot = new Vector2(0.5f, 0);
+        reloadPanel.sizeDelta = new Vector2(134, 38);
+
+        var label = new GameObject("Label", typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+        label.rectTransform.SetParent(reloadPanel, false);
+        label.rectTransform.sizeDelta = new Vector2(134, 26);
+        label.rectTransform.anchoredPosition = Vector2.up * 5;
+        label.raycastTarget = false;
+        label.font = ammo.font;
+        label.fontSize = 17;
+        label.alignment = TextAlignmentOptions.Center;
+        label.text = "RELOADING";
+
+        var fill = new GameObject("Progress", typeof(Image)).GetComponent<Image>();
+        fill.raycastTarget = false;
+        fill.color = readyColor;
+        reloadProgress = fill.rectTransform;
+        reloadProgress.SetParent(reloadPanel, false);
+        reloadProgress.anchorMin = reloadProgress.anchorMax = reloadProgress.pivot = Vector2.zero;
+        reloadProgress.anchoredPosition = new Vector2(5, 5);
+    }
+
+    private void UpdateReloadPanel(bool reloading, float progress) {
+        if (!reloading) {
+            if (reloadPanel && reloadPanel.gameObject.activeSelf) reloadPanel.gameObject.SetActive(false);
+            return;
+        }
+        if (!reloadPanel) CreateReloadPanel();
+        if (!reloadPanel.gameObject.activeSelf) reloadPanel.gameObject.SetActive(true);
+        reloadPanel.position = playerCamera.WorldToScreenPoint(pilot.position + Vector3.up * 2.6f);
+        reloadProgress.sizeDelta = new Vector2(124 * progress, 6);
+    }
+
     private void LateUpdate() {
         UpdateRadar();
         if (bannerEnd > 0 && Time.time >= bannerEnd) {
@@ -103,6 +146,7 @@ public sealed class GameplayHud : MonoBehaviour {
         int tick = Mathf.CeilToInt(weapon.ReloadRemaining * 10);
         float fraction = tick > 0 ? weapon.ReloadProgress : (float)weapon.Ammo / Weapon.Capacity;
         reloadFill.anchorMax = new Vector2(fraction, 1);
+        UpdateReloadPanel(tick > 0, fraction);
         if (tick == lastReload && lastAmmo == weapon.Ammo) return;
         lastAmmo = weapon.Ammo;
         lastReload = tick;

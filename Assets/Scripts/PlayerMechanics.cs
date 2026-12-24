@@ -1,13 +1,15 @@
+using UnityEngine.InputSystem;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.Scripting;
 
-public class PlayerMechanics : MonoBehaviour {
+[Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+public partial class PlayerMechanics : MonoBehaviour {
     public const string BestKey = "ExplosionGame.RunV2.PrototypeBest";
     private Rigidbody2D body;
-    private Animator animator;
     private SpriteRenderer playerSprite;
     private Vector2 movement;
+    private float aimRotation;
     private Vector2 dashVelocity;
     private float dashRemaining;
     private float dashReadyAt;
@@ -35,6 +37,7 @@ public class PlayerMechanics : MonoBehaviour {
     }
 
     public Camera mainCam;
+    [SerializeField] private CameraManager cameraManager;
     public float moveSpeed;
     public float dashSpeed;
     public AudioSource source;
@@ -52,7 +55,6 @@ public class PlayerMechanics : MonoBehaviour {
         burst.transform.position = point;
         burst.gameObject.SetActive(true);
     }
-    public static bool isMoving { get; private set; }
 
 
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -61,13 +63,12 @@ public class PlayerMechanics : MonoBehaviour {
 #endif
 
     private void Awake() {
-        isMoving = false;
         dashEffect = Instantiate(dashPrefab);
         dashEffect.gameObject.SetActive(false);
         body = GetComponent<Rigidbody2D>();
         body.linearDamping = 0f;
         body.freezeRotation = true;
-        animator = GetComponent<Animator>();
+        aimRotation = body.rotation;
         playerSprite = GetComponent<SpriteRenderer>();
         graphics = GraphicsOptions;
         RefreshHealth();
@@ -113,7 +114,7 @@ public class PlayerMechanics : MonoBehaviour {
         if (!hud.isActiveAndEnabled) return;
         hud.dash.Refresh(Mathf.Max(dashRemaining, dashReadyAt - Time.time), drone.DashCooldown,
             hud.readyColor, hud.waitingColor);
-        hud.slash.Refresh(nextSlash - Time.time, drone.SlashCooldown, hud.readyColor, hud.waitingColor);
+        hud.slash.Refresh(nextSlash - Time.time, slashCooldown, hud.readyColor, hud.waitingColor);
     }
 
     public void EquipDrone(Drone selected, Sprite hull) {
@@ -126,7 +127,8 @@ public class PlayerMechanics : MonoBehaviour {
     private void RefreshHealth() => hud.SetHealth(health.Current, health.MaxHealth);
 
     public void ClearWave(int heal) {
-        if (mineRing) mineRing.enabled = false;
+        StopSlash();
+        if (mineRing) mineRing.gameObject.SetActive(false);
         int restored = health.Heal(heal);
         RefreshHealth();
         dashReadyAt = 0f;
@@ -142,6 +144,7 @@ public class PlayerMechanics : MonoBehaviour {
     }
 
     public void DisplayUpgrade(string title) {
+        if (Item.Choice == Upgrade.WideView) cameraManager.EnableWideView();
         hud.ShowUpgrade(title);
         hud.Announce(title, 1.5f);
     }
@@ -204,20 +207,18 @@ public class PlayerMechanics : MonoBehaviour {
 
     private void Update() {
         if (Time.timeScale == 0f || gameOver) return;
-        if (slashRing && Time.time >= slashEnds) slashRing.enabled = false;
-        if (mineRing && Time.time >= mineEnds) mineRing.enabled = false;
+        if (mineRing && mineRing.gameObject.activeSelf && Time.time >= mineEnds)
+            mineRing.gameObject.SetActive(false);
 
         playerSprite.color = Time.time < protectedUntil ? new Color(1, 1, 1, 0.55f) : Color.white;
         bool ready = Time.time >= dashReadyAt && dashRemaining <= 0f;
-        movement = Vector2.ClampMagnitude(new Vector2(Input.GetAxisRaw("Horizontal"),
-            Input.GetAxisRaw("Vertical")), 1f);
-        isMoving = movement != Vector2.zero;
-        Vector2 aim = (Vector2)mainCam.ScreenToWorldPoint(Input.mousePosition) - body.position;
-        if (aim.sqrMagnitude > 0.001f) body.rotation = Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg - 90f;
+        movement = GameInput.Movement;
+        Vector2 aim = mainCam.ScreenToWorldPoint(GameInput.Pointer) - transform.position;
+        if (aim.sqrMagnitude > 0.001f) aimRotation = Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg - 90f;
 
-        if ((Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Space)) && ready) {
+        if ((GameInput.DashPressed || GameInput.Pressed(Key.Space)) && ready) {
             if (Item.Choice == Upgrade.WakeMine) {
-                DrawRing(ref mineRing, body.position, RunUpgrade.MineRadius, Color.white);
+                ShowMine(body.position);
                 mineArms = Time.time + 0.35f;
                 mineEnds = Time.time + 3f;
             }
@@ -228,27 +229,65 @@ public class PlayerMechanics : MonoBehaviour {
             if (aim.sqrMagnitude > .001f) dashEffect.StartDash(transform, aim.normalized);
             source.PlayOneShot(dashClip);
         }
-        if (Input.GetKeyDown(KeyCode.F) && Time.time >= nextSlash) {
-            nextSlash = Time.time + drone.SlashCooldown;
-            animator.Play("SwordSlashAnimation", 0, 0f);
-            Vector2 center = body.position + aim.normalized * 4f;
-            DrawRing(ref slashRing, center, Item.SlashRadius, Color.cyan);
-            slashEnds = Time.time + 0.16f;
-            HitArea(center, Item.SlashRadius, true);
+        if (GameInput.Pressed(Key.F) && Time.time >= nextSlash) {
+            StartSlash(aim.sqrMagnitude > 0.001f ? aim.normalized : (Vector2)transform.up);
         }
     }
 
-    private LineRenderer mineRing, slashRing;
-    private float mineArms, mineEnds, slashEnds;
+    private LineRenderer mineRing;
+    private SpriteRenderer mineBody;
+    private Sprite idleMine, armedMine;
+
+    private void ShowMine(Vector2 center) {
+        DrawRing(ref mineRing, center, RunUpgrade.MineRadius, new Color(0.36f, 0.9f, 0.94f, 0.6f));
+        if (!mineBody) {
+            mineRing.name = "Wake Mine";
+            mineRing.widthMultiplier = 0.1f;
+            mineBody = new GameObject("Mine body").AddComponent<SpriteRenderer>();
+            mineBody.transform.SetParent(mineRing.transform, false);
+            mineBody.sortingLayerID = playerSprite.sortingLayerID;
+            mineBody.sharedMaterial = playerSprite.sharedMaterial;
+            mineBody.sortingOrder = playerSprite.sortingOrder - 1;
+            idleMine = CreateMineSprite(Color.white);
+            armedMine = CreateMineSprite(Color.yellow);
+        }
+        mineBody.sprite = idleMine;
+        mineRing.gameObject.SetActive(true);
+    }
+
+    private static Sprite CreateMineSprite(Color32 lamp) {
+        const int size = 128;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, true);
+        var pixels = new Color32[size * size];
+        var coral = new Color32(255, 105, 105, 255);
+        var cyan = new Color32(92, 227, 236, 255);
+        var navy = new Color32(15, 25, 45, 255);
+        for (int i = 0; i < pixels.Length; i++) {
+            float x = Mathf.Abs(i % size - 63.5f), y = Mathf.Abs(i / size - 63.5f);
+            float r = Mathf.Sqrt(x * x + y * y);
+            // Fold into one octant to draw eight round contact studs.
+            float along = Mathf.Max(Mathf.Max(x, y), (x + y) * 0.707107f);
+            float across = Mathf.Min(Mathf.Min(x, y), Mathf.Abs(x - y) * 0.707107f);
+            float stud = Mathf.Sqrt((along - 54) * (along - 54) + across * across);
+            pixels[i] = r < 14 ? lamp : r < 20 ? navy : r < 34 ? cyan : r < 39 ? coral
+                : stud < 9 ? coral : along < 54 && across < 5 ? cyan : default;
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply(true, true);
+        return Sprite.Create(texture, new Rect(0, 0, size, size), Vector2.one * 0.5f, 48, 0, SpriteMeshType.FullRect);
+    }
+    private float mineArms, mineEnds;
     private readonly System.Collections.Generic.List<Collider2D> overlaps = new();
     private readonly System.Collections.Generic.HashSet<Enemy1Behaviour> targets = new();
 
-    private bool HitArea(Vector2 center, float radius, bool blockShots) {
+    private bool HitArea(Vector2 center, float radius, bool blockShots, int damage = 1) {
         targets.Clear();
         Physics2D.OverlapCircle(center, radius, ContactFilter2D.noFilter, overlaps);
         foreach (var target in overlaps) {
             var enemy = target.GetComponentInParent<Enemy1Behaviour>();
-            if (enemy && enemy.enabled && targets.Add(enemy)) enemy.Hit();
+            if (enemy && targets.Add(enemy)) {
+                for (int hit = 0; hit < damage && enemy.enabled; hit++) enemy.Hit();
+            }
             if (blockShots && target.CompareTag("EnemyBullet")) Destroy(target.gameObject);
         }
         return targets.Count > 0;
@@ -274,10 +313,15 @@ public class PlayerMechanics : MonoBehaviour {
     }
 
     private void FixedUpdate() {
-        if (mineRing && mineRing.enabled && Time.time >= mineArms && Time.time < mineEnds) {
-            mineRing.startColor = mineRing.endColor = Color.yellow;
+        // Keep body writes on the physics clock so rendering can interpolate between steps.
+        body.rotation = aimRotation;
+        if (mineRing && mineRing.gameObject.activeSelf && Time.time >= mineArms && Time.time < mineEnds) {
+            if (mineBody.sprite != armedMine) {
+                mineBody.sprite = armedMine;
+                mineRing.startColor = mineRing.endColor = new Color(1f, 1f, 0f, 0.7f);
+            }
             if (HitArea(mineRing.transform.position, RunUpgrade.MineRadius, false))
-                mineRing.enabled = false;
+                mineRing.gameObject.SetActive(false);
         }
         body.linearVelocity = dashRemaining > 0f ? dashVelocity : movement * moveSpeed;
         if (dashRemaining > 0f) {
@@ -316,6 +360,14 @@ public class PlayerMechanics : MonoBehaviour {
     }
 
     private void OnDestroy() {
+        DisposeSlash();
+        if (mineRing) Destroy(mineRing.gameObject);
+        if (idleMine) {
+            Destroy(idleMine.texture);
+            Destroy(idleMine);
+            Destroy(armedMine.texture);
+            Destroy(armedMine);
+        }
         Time.timeScale = 1f;
         AudioListener.pause = false;
         if (floorSprite) {

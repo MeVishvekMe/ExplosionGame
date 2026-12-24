@@ -11,6 +11,7 @@ public sealed class CombatEffect : MonoBehaviour {
     [Header("Dash")]
     [Min(.1f)] public float maxLength = 10;
     public float engineOffset = 1.35f;
+    public Sprite dashSpark;
     [Header("Burst")]
     public Transform flash, shockwave;
     public Transform[] fragments;
@@ -26,6 +27,9 @@ public sealed class CombatEffect : MonoBehaviour {
     private bool glowing;
     private Transform pilot;
     private Vector3 origin;
+    private Transform sparkRoot;
+    private SpriteRenderer[] sparks;
+    private float dashLength;
 
     private void Awake() {
         baseScale = transform.localScale;
@@ -33,6 +37,7 @@ public sealed class CombatEffect : MonoBehaviour {
         sprites = GetComponentsInChildren<SpriteRenderer>(true);
         colors = new Color[sprites.Length];
         for (int i = 0; i < sprites.Length; i++) colors[i] = sprites[i].color;
+        if (kind == Kind.Dash && dashSpark) CreateDashSparks();
         if (kind != Kind.Burst) return;
         flashScale = flash.localScale;
         waveScale = shockwave.localScale;
@@ -60,6 +65,7 @@ public sealed class CombatEffect : MonoBehaviour {
         transform.up = direction;
         gameObject.SetActive(true);
         age = 0;
+        if (sparkRoot) sparkRoot.gameObject.SetActive(false);
         Follow();
     }
 
@@ -70,8 +76,43 @@ public sealed class CombatEffect : MonoBehaviour {
 
     private void Follow() {
         transform.position = pilot.position - transform.up * engineOffset;
-        float length = Mathf.Clamp(Vector3.Dot(pilot.position - origin, transform.up), 0, maxLength);
-        transform.localScale = Vector3.Scale(baseScale, new Vector3(1, length, 1));
+        dashLength = Mathf.Clamp(Vector3.Dot(pilot.position - origin, transform.up), 0, maxLength);
+        transform.localScale = Vector3.Scale(baseScale, new Vector3(1, dashLength, 1));
+    }
+
+    private void CreateDashSparks() {
+        sparkRoot = new GameObject("Dash sparks").transform;
+        sparkRoot.SetParent(transform, false);
+        sparks = new SpriteRenderer[12];
+        for (int i = 0; i < sparks.Length; i++) {
+            var spark = sparks[i] = new GameObject("Spark").AddComponent<SpriteRenderer>();
+            spark.transform.SetParent(sparkRoot, false);
+            spark.sprite = dashSpark;
+            spark.sharedMaterial = sprites[0].sharedMaterial;
+            spark.sortingLayerID = sprites[0].sortingLayerID;
+            spark.sortingOrder = 4;
+        }
+    }
+
+    private void UpdateDashSparks(float release, float alpha) {
+        sparkRoot.gameObject.SetActive(dashLength > 0.01f);
+        if (dashLength <= 0.01f) return;
+        // Cancel jet stretching so sparks keep their size and stay where they were emitted.
+        sparkRoot.localScale = new Vector3(1, 1 / dashLength, 1);
+        for (int i = 0; i < sparks.Length; i++) {
+            var spark = sparks[i];
+            float behind = dashLength - maxLength * (i + 0.5f) / sparks.Length;
+            spark.enabled = behind >= 0;
+            if (!spark.enabled) continue;
+            float side = i % 2 == 0 ? -1 : 1;
+            float drift = behind / maxLength + release * 0.55f;
+            float spread = 0.65f + drift * (0.8f + 0.26f * (i % 5));
+            spark.transform.localPosition = new Vector3(side * spread, -behind - release * 0.8f, 0);
+            spark.transform.localRotation = Quaternion.Euler(0, 0, side * (12 + 24 * drift));
+            float size = (0.16f + 0.04f * (i % 3)) * (1 - release * 0.5f);
+            spark.transform.localScale = new Vector3(size, size * 2.2f, 1);
+            spark.color = new Color(0.45f + 0.15f * (i % 4), 0.97f, 1, alpha * (1 - 0.45f * drift));
+        }
     }
 
     private void LateUpdate() {
@@ -82,6 +123,7 @@ public sealed class CombatEffect : MonoBehaviour {
         float t = age / lifetime;
         if (t >= 1) { gameObject.SetActive(false); return; }
         float alpha = opacity.Evaluate(t);
+        if (sparkRoot) UpdateDashSparks(t, alpha);
         for (int i = 0; i < sprites.Length; i++) {
             Color c = colors[i];
             c.a *= alpha;

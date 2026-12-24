@@ -1,10 +1,11 @@
 using Unity.Cinemachine;
 using UnityEngine;
 
-public class CameraManager : MonoBehaviour {
+[Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+public partial class CameraManager : MonoBehaviour {
     public CinemachineBrain cinemachineBrain;
-    public CinemachineVirtualCameraBase idleCamera;
-    public CinemachineVirtualCameraBase movingCamera;
+    public CinemachineVirtualCameraBase standardCamera;
+    public CinemachineVirtualCameraBase wideCamera;
 
     private CinemachineBasicMultiChannelPerlin[] noise;
     private float shakeUntil;
@@ -23,11 +24,13 @@ public class CameraManager : MonoBehaviour {
         }
     }
 
+    public void EnableWideView() {
+        cinemachineBrain.DefaultBlend.Time = 0.45f;
+        wideCamera.Priority = 10;
+        standardCamera.Priority = 9;
+    }
+
     private void LateUpdate() {
-        bool moving = PlayerMechanics.isMoving;
-        cinemachineBrain.DefaultBlend.Time = moving ? 1f : 2f;
-        movingCamera.Priority = moving ? 10 : 9;
-        idleCamera.Priority = moving ? 9 : 10;
         if (shakeUntil > 0f && Time.time >= shakeUntil) {
             foreach (var channel in noise) channel.AmplitudeGain = 0f;
             shakeUntil = 0f;

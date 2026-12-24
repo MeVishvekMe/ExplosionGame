@@ -1,3 +1,4 @@
+using UnityEngine.InputSystem;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
@@ -91,10 +92,10 @@ public sealed class HomeCarousel : MonoBehaviour {
 
     private void Update() {
         if (creditsPanel.activeSelf) {
-            if (Input.GetKeyDown(KeyCode.Escape)) ShowCredits(false);
+            if (GameInput.Pressed(Key.Escape)) ShowCredits(false);
             return;
         }
-        if (Input.GetKeyDown(KeyCode.LeftArrow)) Select(Index - 1);
-        if (Input.GetKeyDown(KeyCode.RightArrow)) Select(Index + 1);
+        if (GameInput.Pressed(Key.LeftArrow)) Select(Index - 1);
+        if (GameInput.Pressed(Key.RightArrow)) Select(Index + 1);
     }
 }

@@ -7,7 +7,8 @@ using UnityEngine.Rendering.Universal;
 /// The Unity menu owns persistence through PlayerPrefs (IndexedDB on WebGL).
 /// </summary>
 [DisallowMultipleComponent]
-public class GameGraphics : MonoBehaviour {
+[Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+public partial class GameGraphics : MonoBehaviour {
     public const float MinRenderScalePercent = 50f;
     public const float MaxRenderScalePercent = 100f;
     public const float DefaultRenderScalePercent = 100f;

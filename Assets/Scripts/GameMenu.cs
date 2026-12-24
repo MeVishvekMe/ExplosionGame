@@ -1,3 +1,4 @@
+using UnityEngine.InputSystem;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -11,6 +12,7 @@ using UnityEngine.UI;
 /// settings through PlayerPrefs (IndexedDB on WebGL).
 /// </summary>
 [DisallowMultipleComponent]
+[Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
 public partial class GameMenu : MonoBehaviour {
     public static GameMenu Instance { get; private set; }
 
@@ -173,8 +175,8 @@ public partial class GameMenu : MonoBehaviour {
         AnimateToggles();
         if (loading || !built) return;
 
-        bool esc = Input.GetKeyDown(KeyCode.Escape);
-        bool pKey = Input.GetKeyDown(KeyCode.P);
+        bool esc = GameInput.Pressed(Key.Escape);
+        bool pKey = GameInput.Pressed(Key.P);
         if (screen == Screen.Draft) {
             if (esc || pKey) Pause();
             else UpdateDraft();
@@ -185,7 +187,7 @@ public partial class GameMenu : MonoBehaviour {
         } else if (screen == Screen.Settings || screen == Screen.Controls) {
             if (esc) Back();
         } else if (screen == Screen.GameOver) {
-            if (Input.GetKeyDown(KeyCode.R)) GoHome();
+            if (GameInput.Pressed(Key.R)) GoHome();
         }
     }
 

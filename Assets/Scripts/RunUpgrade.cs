@@ -1,4 +1,4 @@
-public enum Upgrade { None, WakeMine, QuickHands, WideArc }
+public enum Upgrade { None, WakeMine, QuickHands, WideArc, WideView }
 
 public sealed class RunUpgrade {
     public Upgrade Choice { get; private set; }
@@ -7,7 +7,7 @@ public sealed class RunUpgrade {
     public const float MineRadius = 4f;
 
     public bool Choose(Upgrade choice) {
-        if (Choice != Upgrade.None || choice < Upgrade.WakeMine || choice > Upgrade.WideArc) return false;
+        if (Choice != Upgrade.None || choice < Upgrade.WakeMine || choice > Upgrade.WideView) return false;
         Choice = choice;
         return true;
     }
