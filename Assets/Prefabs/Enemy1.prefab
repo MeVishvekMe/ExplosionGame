@@ -85,7 +85,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 79c40822fee14ca4dbef55bc03da656a, type: 3}
+  m_Sprite: {fileID: 21300000, guid: b6354f72353d40bdb4d56e63b4082065, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -173,7 +173,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   moveSpeed: 6
-  destroyPS: {fileID: 4594448986863984406, guid: c2e3393dad70a5346b9fdd93e5ebb926, type: 3}
 --- !u!1 &2894881939692398706
 GameObject:
   m_ObjectHideFlags: 0
@@ -255,7 +254,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 79c40822fee14ca4dbef55bc03da656a, type: 3}
+  m_Sprite: {fileID: 21300000, guid: b6354f72353d40bdb4d56e63b4082065, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0

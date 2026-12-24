@@ -1,8 +1,12 @@
 # Implementation order and acceptance checks
 
+> The current prototype uses only the drone pistol. References below to shotgun perks, pellets and weapon switching are historical design notes and are excluded from the current build.
+
+> [Current prototype](prototype.md) · Endless waves, one choice after the first clear, separate best. The timed schedule and seven picks are deferred.
+
 [Refactor guide](README.md) / Engineering handoff
 
-Start with **45 seconds of combat → one real choice → the next fight**. That short slice tests the three riskiest changes together, including input through a paused menu, buying an effect that changes combat and surviving the loss of free ammunition. Make each step independently reviewable. All types below other than the linked source files are proposals.
+Start with **45 seconds of combat → one real choice → the next fight**. That short slice tests the three riskiest changes together, including input through a paused menu, buying an effect that changes combat and surviving the loss of free ammunition. Make each step independently reviewable. The following plan covers the future timed mode.
 
 ## 1. Establish a baseline
 

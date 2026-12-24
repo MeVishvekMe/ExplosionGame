@@ -2,7 +2,37 @@
 
 [Refactor guide](README.md) / Proposed UI · [Open the screen study](preview.html)
 
-Build the interface around the round characters. Give controls a bold silhouette and a shallow lower edge, keep the center clear for aiming and use cyan to tell the player what is ready. The repeating arena rings on Home and the round cooldown marks should look like they came from the same drawing.
+## Home · implemented in Unity
+
+![Unity hangar with Dart selected](screens/home-unity.png)
+
+[Compare the Bastion selection](screens/hangar-bastion.png)
+
+Open [GameScene](../Assets/Scenes/GameScene.unity) and expand **Home Canvas** in the Hierarchy before entering Play Mode. This screen uses serialized uGUI objects and TextMesh Pro. No browser interface or menu generator is needed. The older browser study illustrates the previous proposal.
+
+| Edit | Where |
+| --- | --- |
+| Slate background and grid | Slate Image and Grid component. Adjust color, spacing and thickness. |
+| Title, Play, How to Play, utilities and record | Select the named children under Home. Change their RectTransforms, Images or TMP labels. The saved score replaces the placeholder value. |
+| Hangar | Resize Home → Drone selector → Selected hull and the two chevrons. Under Drone thumbnails, edit each Hull image. Its sprite drives the large preview and in-game player. Home Carousel controls the selected and idle border colors. |
+| Drone text | Under Home → Action bar, enable one details group at a time to edit its name and perk. Restore Dart details as the only active group. Keep perk copy in sync with [Drone.cs](../Assets/Scripts/Drone.cs). |
+| Motion and button links | Select Home Canvas → Home Carousel to edit slide duration, hover height, frequency, sprites for sound and object references. Keep the entry order Dart, Orbit, Bastion. |
+| Credits | Hide Home temporarily and enable Credits panel. Restore Home active and Credits panel inactive before saving. |
+
+Home uses the existing EventSystem. Play equips the selected drone. How to Play opens the controls reference. Settings includes the master slider, also available on Pause. Secondary screens still use the existing runtime uGUI builders.
+
+## Gameplay HUD
+
+![Gameplay HUD in Unity](screens/gameplay-hud.png)
+
+In GameScene, hide Home Canvas temporarily to edit **Gameplay HUD**. Restore Home Canvas before saving. Both are serialized uGUI canvases at 1920 × 1080 with Expand scaling.
+
+- **Score group** and **Wave group** show kills and enemies left, including pending spawns. Announcement is the temporary message below the wave.
+- **Radar and pause** contains the pause button and player-centered radar. Heading follows aim. Coral dots track up to 14 enemies, clamped to the edge for distant targets. Adjust Radar Half Width on Gameplay HUD. The former render-texture camera is disabled.
+- **Bottom console** contains health, magazine, dash, slash and upgrade. The cyan strip under the pistol count switches to reload progress while reloading. Rings track each drone’s cooldowns. Kills restore dash readiness after any active dash finishes.
+- Edit static text, colors and geometry on the child objects. Dynamic bindings live on Gameplay HUD. The player’s Drone emitter has no renderer. FirePoint sets the shot origin.
+
+## Remaining design targets
 
 ## Palette contract
 
@@ -26,15 +56,15 @@ Use a word, shape or count alongside every state color. A broken ring and “Res
 
 * Use the existing uGUI and TMP. Keep separate HUD and menu canvases for sorting, both using Scale With Screen Size, **1920 × 1080, Expand**. Anchor to actual edges. The desktop web fallback is 960 × 540, so the values below are halved there. The preview uses that smaller coordinate system.
 * Start at a 36-unit outer margin, with gaps of 8, 16, 24 and 32. Use 24 padding on compact plates and 40 on cards. Standard button height 88, primary 108. Use 24-unit radii and an 8-unit lower lip on buttons. Keep icon targets at least 88 square. Give focus enough room outside the visual. Use unit transform scale for layout.
-* Use [Liberation Sans SDF](../Assets/TextMesh%20Pro/Resources/Fonts%20%26%20Materials/LiberationSans%20SDF.asset) throughout. Use 26 for uppercase tags, 30–32 for body and key hints, 40 for actions, 48–52 for counters and item names, 76 for headings. Treat the italic two-line wordmark as art. Test TMP glyphs for arrows, minus signs and every numeral. Use fixed-width numeric slots to prevent the clock and ammo shifting.
+* Use [Akira Expanded Demo SDF](../Assets/Font/Akira%20Expanded%20Demo%20SDF.asset) throughout. Use 26 for uppercase tags, 30–32 for body and key hints, 40 for actions, 48–52 for counters and item names, 76 for headings. Home uses a single editable TMP wordmark. Test TMP glyphs for arrows, minus signs and every numeral. Use fixed-width numeric slots to prevent the clock and ammo shifting.
 * Keep the middle 60% of the screen width between 22% and 77% of height free of persistent interface. Reserve that space for the reticle, enemies and warnings. A wave announcement lasts at most 1 s before control returns. Use a short line below the clock during play.
 
 ## Screen decisions
 
 | Screen | What the player needs | Layout and behavior |
 | --- | --- | --- |
-| Home | What am I trying to do? | Left column with title, rule in two lines, Start run, Controls, Settings and local best. Right half keeps the sprite encounter. Move master volume to Settings. Keep mute and fullscreen available from Settings or utilities. |
-| Combat | Can I survive, fire or escape? | Top left shows HP and numeric max, score and rescue state. Top center shows wave, elapsed time and seconds left. Top right groups the 2:1 minimap and pause. Bottom left shows weapon, magazine and reload. Bottom center holds up to seven small item icons, each with a rank mark. Bottom right shows dash and F slash, always present. |
+| Home | What am I trying to do? | Show the active drone above three fixed thumbnails. Keep best below the title, utilities at top right and Credits, perk, How to Play and Play in the action bar. |
+| Combat | Can I survive, fire or escape? | Score, wave, enemies left, radar and pause across the top. Health, pistol, abilities and upgrade across the bottom. |
 | Rush / objective | Where should I move? | Change the wave label to Rush, point toward incoming flanks and put the optional six-kill counter under the clock. Hide the counter when inactive. Never cover the reticle. |
 | Draft | What changes if I choose this? | Freeze the world, darken the arena and place three 528 × 528 cards in one centered row with 32 between. Show category, icon, name, effect in at most four short lines and one yellow number or delta. Give each the same space. Show pick number, healing and keyboard help. |
 | Pause | What do I have and how do I get back? | Resume first, build names with ranks and effects on focus, Settings, Controls, Main menu. Confirm abandoning an active run. Restore the exact parent and previous focus on Back. |

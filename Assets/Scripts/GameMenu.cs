@@ -7,14 +7,14 @@ using UnityEngine.UI;
 
 /// <summary>
 /// All-in-Unity menu system: home, settings, controls, pause and game-over screens.
-/// Builds a uGUI Canvas at runtime using the project's arcade palette and persists
+/// Uses the scene Home Canvas, builds secondary menus at runtime and persists
 /// settings through PlayerPrefs (IndexedDB on WebGL).
 /// </summary>
 [DisallowMultipleComponent]
 public partial class GameMenu : MonoBehaviour {
     public static GameMenu Instance { get; private set; }
 
-    private enum Screen { Home, Settings, Controls, Paused, GameOver, Playing }
+    private enum Screen { Home, Settings, Controls, Paused, GameOver, Draft, Playing }
 
     // ---- Visual tokens (arcade palette shared with the HUD) ----
     private static readonly Color Ink = Hex("#020921");
@@ -45,16 +45,12 @@ public partial class GameMenu : MonoBehaviour {
     private const string EffectsKey = "ExplosionGame.Audio.Effects";
     private const string MutedKey = "ExplosionGame.Audio.Muted";
     private const string ShakeKey = "ExplosionGame.Camera.Shake";
-    private const string BestKey = "ExplosionGame.BestScore";
+    private const string BestKey = PlayerMechanics.BestKey;
 
     // ---- Serialized assets (assigned in the editor) ----
     [Header("Fonts & art")]
     public TMP_FontAsset bodyFont;
-    public Sprite menuPlayer;
-    public Sprite menuEnemy;
-    public Sprite menuBoss;
-    public Sprite menuRocket;
-    public Sprite menuPistol;
+    public HomeCarousel home;
     public Sprite spriteRound;
     public Sprite spriteCircle;
     public Sprite spriteIconPlay;
@@ -69,7 +65,6 @@ public partial class GameMenu : MonoBehaviour {
     public AudioClip musicClip;
 
     // ---- Runtime state ----
-    private static bool startInGame;
     private static AudioSource persistentMusic;
 
     private PlayerMechanics player;
@@ -92,20 +87,16 @@ public partial class GameMenu : MonoBehaviour {
     private Canvas menuCanvas;
     private RectTransform overlayRoot;
     private Image backdropImage;
-    private RectTransform arena, squad, rocket, shot;
-    private RectTransform pauseButtonRoot;
     private Image soundUtilityImage;
 
     private readonly Dictionary<Screen, PanelInfo> panels = new Dictionary<Screen, PanelInfo>();
     private readonly List<ToggleVisual> toggleVisuals = new List<ToggleVisual>();
 
-    private Button playButton;
     private Button resumeButton;
     private Button overRetryButton;
     private Button settingsBackButton;
     private Button controlsBackButton;
 
-    private TextMeshProUGUI homeBestText;
     private TextMeshProUGUI overWaveText;
     private TextMeshProUGUI overScoreText;
     private TextMeshProUGUI overBestText;
@@ -148,24 +139,22 @@ public partial class GameMenu : MonoBehaviour {
         player = GetComponent<PlayerMechanics>();
         if (player == null) player = FindAnyObjectByType<PlayerMechanics>();
         // Freeze the arena behind the home screen until Play is pressed.
-        Time.timeScale = startInGame ? 1f : 0f;
+        Time.timeScale = 0f;
         EnsurePersistentMusic();
     }
 
     private void Start() {
         graphics = player != null ? player.GetComponent<GameGraphics>() : null;
         BuildUi();
+        home.play.onClick.AddListener(StartGame);
+        home.settings.onClick.AddListener(() => OpenSubpage(Screen.Settings));
+        home.help.onClick.AddListener(() => OpenSubpage(Screen.Controls));
+        home.sound.onClick.AddListener(() => SetMuted(!muted));
+        home.fullscreen.onClick.AddListener(ToggleFullscreen);
         SyncUiFromSavedState();
         ApplyAllSettings();
-        if (startInGame) {
-            startInGame = false;
-            AudioListener.pause = false;
-            if (player != null) player.SetPaused(0);
-            ShowScreen(Screen.Playing);
-        } else {
-            if (player != null) player.SetPaused(1);
-            ShowScreen(Screen.Home);
-        }
+        if (player != null) player.SetPaused(1);
+        ShowScreen(Screen.Home);
     }
 
     private void OnDestroy() {
@@ -173,28 +162,30 @@ public partial class GameMenu : MonoBehaviour {
     }
 
     private void OnApplicationFocus(bool hasFocus) {
-        if (!hasFocus && screen == Screen.Playing && !loading) Pause();
+        if (!hasFocus && (screen == Screen.Playing || screen == Screen.Draft) && !loading) Pause();
     }
 
     private void OnApplicationPause(bool paused) {
-        if (paused && screen == Screen.Playing && !loading) Pause();
+        if (paused && (screen == Screen.Playing || screen == Screen.Draft) && !loading) Pause();
     }
 
     private void Update() {
         AnimateToggles();
-        if (arena != null && arena.gameObject.activeInHierarchy) AnimateArena();
         if (loading || !built) return;
 
         bool esc = Input.GetKeyDown(KeyCode.Escape);
         bool pKey = Input.GetKeyDown(KeyCode.P);
-        if (screen == Screen.Playing) {
+        if (screen == Screen.Draft) {
+            if (esc || pKey) Pause();
+            else UpdateDraft();
+        } else if (screen == Screen.Playing) {
             if (esc || pKey) Pause();
         } else if (screen == Screen.Paused) {
             if (esc || pKey) Resume();
         } else if (screen == Screen.Settings || screen == Screen.Controls) {
             if (esc) Back();
         } else if (screen == Screen.GameOver) {
-            if (Input.GetKeyDown(KeyCode.R)) PlayAgain();
+            if (Input.GetKeyDown(KeyCode.R)) GoHome();
         }
     }
 
@@ -279,6 +270,7 @@ public partial class GameMenu : MonoBehaviour {
     }
 
     private void UpdateSoundIcon() {
+        home.soundIcon.sprite = muted ? home.volumeOff : home.volumeOn;
         if (soundUtilityImage == null) return;
         soundUtilityImage.sprite = muted ? spriteIconMute : spriteIconSound;
     }
@@ -395,6 +387,7 @@ public partial class GameMenu : MonoBehaviour {
     // ------------------------------------------------------------------
     private void StartGame() {
         if (loading || screen != Screen.Home) return;
+        player.EquipDrone(Drone.All[home.Index], home.Hull);
         AudioListener.pause = false;
         if (player != null) player.SetPaused(0);
         ApplyMusicVolume();
@@ -402,13 +395,19 @@ public partial class GameMenu : MonoBehaviour {
     }
 
     private void Pause() {
-        if (loading || screen != Screen.Playing) return;
+        if (loading || (screen != Screen.Playing && screen != Screen.Draft)) return;
+        pausedDraft = screen == Screen.Draft;
         if (player != null) player.SetPaused(1);
         ShowScreen(Screen.Paused);
     }
 
     private void Resume() {
         if (loading || screen != Screen.Paused) return;
+        if (pausedDraft) {
+            draftArmed = false;
+            ShowScreen(Screen.Draft);
+            return;
+        }
         AudioListener.pause = false;
         if (player != null) player.SetPaused(0);
         ApplyMusicVolume();
@@ -429,19 +428,9 @@ public partial class GameMenu : MonoBehaviour {
     private void GoHome() {
         if (loading) return;
         loading = true;
-        startInGame = false;
         Time.timeScale = 1f;
         AudioListener.pause = false;
         SceneManager.LoadScene(gameObject.scene.buildIndex);
-    }
-
-    private void PlayAgain() {
-        if (loading) return;
-        loading = true;
-        startInGame = true;
-        AudioListener.pause = false;
-        if (player != null) player.RestartRun();
-        else SceneManager.LoadScene(gameObject.scene.buildIndex);
     }
 
     /// <summary>Called by PlayerMechanics when the player's health reaches zero.</summary>
@@ -449,25 +438,26 @@ public partial class GameMenu : MonoBehaviour {
         if (overWaveText != null) overWaveText.text = wave.ToString();
         if (overScoreText != null) overScoreText.text = score.ToString();
         if (overBestText != null) overBestText.text = best.ToString();
-        if (homeBestText != null) homeBestText.text = best.ToString();
         if (loading) return;
         ShowScreen(Screen.GameOver);
     }
 
     private void ShowScreen(Screen next) {
         screen = next;
+        if (draftRoot) draftRoot.gameObject.SetActive(next == Screen.Draft);
         bool playing = next == Screen.Playing;
-        if (overlayRoot != null) overlayRoot.gameObject.SetActive(!playing);
-        if (pauseButtonRoot != null) pauseButtonRoot.gameObject.SetActive(playing);
+        home.gameObject.SetActive(next == Screen.Home);
+        if (overlayRoot != null) overlayRoot.gameObject.SetActive(!playing && next != Screen.Home);
+        player.hud.gameObject.SetActive(playing);
         if (playing) {
             ClearSelection();
             return;
         }
 
-        bool compact = next == Screen.Paused || next == Screen.GameOver ||
+        bool compact = next == Screen.Draft || next == Screen.Paused || next == Screen.GameOver ||
             ((next == Screen.Settings || next == Screen.Controls) && parent == Screen.Paused);
-        backdropImage.color = compact ? CompactBackdrop : Ink;
-        arena.gameObject.SetActive(!compact);
+        backdropImage.color = next == Screen.Draft ? new Color(0.01f, 0.03f, 0.12f, 0.83f) : compact ? CompactBackdrop : Ink;
+
 
         foreach (var pair in panels) {
             bool active = pair.Key == next;
@@ -475,8 +465,8 @@ public partial class GameMenu : MonoBehaviour {
             if (active) ConfigurePanel(pair.Value, compact);
         }
 
-        if (next == Screen.Home && homeBestText != null)
-            homeBestText.text = PlayerPrefs.GetInt(BestKey, 0).ToString();
+        if (next == Screen.Home)
+            home.best.text = PlayerPrefs.GetInt(BestKey, 0).ToString();
 
         SelectDefault(next);
     }
@@ -498,7 +488,7 @@ public partial class GameMenu : MonoBehaviour {
     private void SelectDefault(Screen target) {
         Button button = null;
         switch (target) {
-            case Screen.Home: button = playButton; break;
+            case Screen.Home: button = home.play; break;
             case Screen.Paused: button = resumeButton; break;
             case Screen.GameOver: button = overRetryButton; break;
             case Screen.Settings: button = settingsBackButton; break;

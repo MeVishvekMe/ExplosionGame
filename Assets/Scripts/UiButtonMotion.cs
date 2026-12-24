@@ -1,3 +1,4 @@
+using DG.Tweening;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -9,14 +10,13 @@ public sealed class UiButtonMotion : MonoBehaviour, IPointerEnterHandler, IPoint
 
     private bool hovered;
     private bool pressed;
-    private float target;
-    private float current;
+    [Min(0)] public float duration = .11f;
+    private Tween motion;
 
     private void OnDisable() {
         hovered = false;
         pressed = false;
-        target = 0f;
-        current = 0f;
+        motion?.Kill();
         if (visual != null) {
             var p = visual.anchoredPosition;
             p.y = 0f;
@@ -46,16 +46,8 @@ public sealed class UiButtonMotion : MonoBehaviour, IPointerEnterHandler, IPoint
     }
 
     private void RefreshTarget() {
-        target = pressed ? -pressDrop : hovered ? hoverLift : 0f;
-    }
-
-    private void Update() {
-        if (visual == null) return;
-        float k = 1f - Mathf.Exp(-24f * Time.unscaledDeltaTime);
-        current = Mathf.Lerp(current, target, k);
-        if (Mathf.Abs(current - target) < 0.01f) current = target;
-        var p = visual.anchoredPosition;
-        p.y = current;
-        visual.anchoredPosition = p;
+        motion?.Kill();
+        float target = pressed ? -pressDrop : hovered ? hoverLift : 0;
+        motion = visual.DOAnchorPosY(target, duration).SetEase(Ease.OutQuad).SetUpdate(true);
     }
 }

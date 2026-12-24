@@ -2,7 +2,6 @@ using UnityEngine;
 
 public class Enemy1Behaviour : MonoBehaviour {
     public float moveSpeed;
-    public ParticleSystem destroyPS;
 
     protected virtual int HitsToKill => 2;
     protected virtual float SpeedGain => 0f;
@@ -48,9 +47,7 @@ public class Enemy1Behaviour : MonoBehaviour {
         }
 
         enabled = false;
-        var effect = Instantiate(destroyPS, transform.position, Quaternion.identity);
-        effect.Play();
-        Destroy(effect.gameObject, 2f);
+        player.Explode(transform.position);
         player.RecordKill();
         audioPlayer.playAudio();
         Destroy(gameObject);

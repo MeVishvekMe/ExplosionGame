@@ -1,11 +1,9 @@
-using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.Scripting;
-using UnityEngine.UI;
 
 public class PlayerMechanics : MonoBehaviour {
-    private const string BestKey = "ExplosionGame.BestScore";
+    public const string BestKey = "ExplosionGame.RunV2.PrototypeBest";
     private Rigidbody2D body;
     private Animator animator;
     private SpriteRenderer playerSprite;
@@ -15,17 +13,14 @@ public class PlayerMechanics : MonoBehaviour {
     private float dashReadyAt;
     private float nextSlash;
     private float protectedUntil;
-    private float health;
+    private RunHealth health = new RunHealth();
+    private Drone drone = Drone.All[0];
     private bool gameOver;
     private int score;
     private int wave;
     private int remaining;
-    private int charge;
-    private float overdriveUntil;
-    private float bannerUntil;
-    private TextMeshProUGUI status;
-    private TextMeshProUGUI banner;
-    private TextMeshProUGUI power;
+    public RunUpgrade Item { get; } = new RunUpgrade();
+    public GameplayHud hud;
     private Sprite floorSprite;
     private GameGraphics graphics;
 
@@ -44,12 +39,21 @@ public class PlayerMechanics : MonoBehaviour {
     public float dashSpeed;
     public AudioSource source;
     public AudioClip dashClip;
-    public ParticleSystem dashParticleSystem;
-    public GameObject dashUI;
-    public TextMeshProUGUI scoreText;
-    public Slider healthSlider;
+    public CombatEffect dashPrefab, burstPrefab;
+    private CombatEffect dashEffect;
+    private readonly CombatEffect[] bursts = new CombatEffect[14];
+    private int nextBurst;
+
+    public void Explode(Vector3 point) {
+        var burst = bursts[nextBurst];
+        if (!burst) burst = bursts[nextBurst] = Instantiate(burstPrefab);
+        nextBurst = (nextBurst + 1) % bursts.Length;
+        burst.gameObject.SetActive(false);
+        burst.transform.position = point;
+        burst.gameObject.SetActive(true);
+    }
     public static bool isMoving { get; private set; }
-    public bool Overdrive => Time.time < overdriveUntil;
+
 
 #if UNITY_WEBGL && !UNITY_EDITOR
     private AudioSource[] effects;
@@ -58,34 +62,17 @@ public class PlayerMechanics : MonoBehaviour {
 
     private void Awake() {
         isMoving = false;
+        dashEffect = Instantiate(dashPrefab);
+        dashEffect.gameObject.SetActive(false);
         body = GetComponent<Rigidbody2D>();
         body.linearDamping = 0f;
         body.freezeRotation = true;
         animator = GetComponent<Animator>();
         playerSprite = GetComponent<SpriteRenderer>();
         graphics = GraphicsOptions;
-        health = healthSlider.maxValue;
-        healthSlider.value = health;
-        dashUI.SetActive(true);
-        scoreText.text = "Score  0";
-        scoreText.color = Color.white;
-        status = Label("Wave", 54, 38);
-        power = Label("Power", 112, 28);
-        banner = Label("Bonus", 232, 46);
+        RefreshHealth();
+        hud.score.text = "SCORE 0";
         CreateFloor();
-    }
-
-    private TextMeshProUGUI Label(string title, float top, int size) {
-        var label = Instantiate(scoreText, scoreText.canvas.transform, false);
-        label.name = title;
-        label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 1);
-        label.rectTransform.anchoredPosition = new Vector2(0, -top);
-        label.rectTransform.sizeDelta = new Vector2(1000, 80);
-        label.alignment = TextAlignmentOptions.Center;
-        label.fontSize = size;
-        label.raycastTarget = false;
-        label.text = "";
-        return label;
     }
 
     private void CreateFloor() {
@@ -117,37 +104,46 @@ public class PlayerMechanics : MonoBehaviour {
         wave = number;
         remaining = count;
         UpdateStatus();
-        ShowBonus(rush ? "RUSH WAVE" : wave == 1 ? "HOLD TO FIRE" : $"WAVE  {wave}", 1.5f);
+        hud.Announce(rush ? "RUSH WAVE" : wave == 1 ? "HOLD TO FIRE" : $"WAVE  {wave}", 1.5f);
     }
 
-    private void UpdateStatus() {
-        status.text = $"<color=#53EBFF>Wave {wave}</color>    {remaining} left";
+    private void UpdateStatus() => hud.SetWave(wave, remaining);
+
+    private void LateUpdate() {
+        if (!hud.isActiveAndEnabled) return;
+        hud.dash.Refresh(Mathf.Max(dashRemaining, dashReadyAt - Time.time), drone.DashCooldown,
+            hud.readyColor, hud.waitingColor);
+        hud.slash.Refresh(nextSlash - Time.time, drone.SlashCooldown, hud.readyColor, hud.waitingColor);
     }
 
-    private void ShowBonus(string text, float seconds) {
-        banner.text = text;
-        banner.color = new Color32(255, 210, 78, 255);
-        bannerUntil = Time.time + seconds;
+    public void EquipDrone(Drone selected, Sprite hull) {
+        drone = selected;
+        playerSprite.sprite = hull;
+        health = new RunHealth(selected.MaxHealth);
+        RefreshHealth();
     }
+
+    private void RefreshHealth() => hud.SetHealth(health.Current, health.MaxHealth);
 
     public void ClearWave(int heal) {
-        int restored = Mathf.Min(heal, Mathf.RoundToInt(healthSlider.maxValue - health));
-        health += restored;
-        healthSlider.value = health;
+        if (mineRing) mineRing.enabled = false;
+        int restored = health.Heal(heal);
+        RefreshHealth();
         dashReadyAt = 0f;
-        ShowBonus(restored > 0 ? $"Wave clear   +{restored} HP" : "Wave clear", 2f);
+        hud.Announce(restored > 0 ? $"Wave clear   +{restored} HP" : "Wave clear", 2f);
     }
 
     public void RecordKill() {
         if (gameOver) return;
-        scoreText.text = $"Score  {++score}";
+        hud.score.SetText("SCORE {0}", ++score);
         remaining--;
         UpdateStatus();
         dashReadyAt = 0f;
-        if (++charge == 5) {
-            charge = 0;
-            overdriveUntil = Time.time + 6f;
-        }
+    }
+
+    public void DisplayUpgrade(string title) {
+        hud.ShowUpgrade(title);
+        hud.Announce(title, 1.5f);
     }
 
     [Preserve]
@@ -208,20 +204,11 @@ public class PlayerMechanics : MonoBehaviour {
 
     private void Update() {
         if (Time.timeScale == 0f || gameOver) return;
-        if (bannerUntil > 0 && Time.time >= bannerUntil) {
-            banner.text = "";
-            bannerUntil = 0;
-        }
-        if (Overdrive) {
-            overdriveUntil += remaining == 0 ? Time.deltaTime : 0f;
-            power.SetText("<color=#FFD24E>Overdrive   {0}s</color>", Mathf.Ceil(overdriveUntil - Time.time));
-        } else {
-            power.SetText("<color=#A2BDD6>Overdrive   {0} / 5</color>", charge);
-        }
+        if (slashRing && Time.time >= slashEnds) slashRing.enabled = false;
+        if (mineRing && Time.time >= mineEnds) mineRing.enabled = false;
 
         playerSprite.color = Time.time < protectedUntil ? new Color(1, 1, 1, 0.55f) : Color.white;
         bool ready = Time.time >= dashReadyAt && dashRemaining <= 0f;
-        if (dashUI.activeSelf != ready) dashUI.SetActive(ready);
         movement = Vector2.ClampMagnitude(new Vector2(Input.GetAxisRaw("Horizontal"),
             Input.GetAxisRaw("Vertical")), 1f);
         isMoving = movement != Vector2.zero;
@@ -229,52 +216,93 @@ public class PlayerMechanics : MonoBehaviour {
         if (aim.sqrMagnitude > 0.001f) body.rotation = Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg - 90f;
 
         if ((Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Space)) && ready) {
-            dashUI.SetActive(false);
-            dashReadyAt = Time.time + 3f;
+            if (Item.Choice == Upgrade.WakeMine) {
+                DrawRing(ref mineRing, body.position, RunUpgrade.MineRadius, Color.white);
+                mineArms = Time.time + 0.35f;
+                mineEnds = Time.time + 3f;
+            }
+            dashReadyAt = Time.time + drone.DashCooldown;
             protectedUntil = Mathf.Max(protectedUntil, Time.time + 0.35f);
             dashRemaining = 0.2f;
             dashVelocity = aim.normalized * dashSpeed;
-            dashParticleSystem.transform.position = transform.position;
-            dashParticleSystem.transform.localRotation = Quaternion.Euler(body.rotation + 90f, -90f, 90f);
-            dashParticleSystem.Play();
+            if (aim.sqrMagnitude > .001f) dashEffect.StartDash(transform, aim.normalized);
             source.PlayOneShot(dashClip);
         }
         if (Input.GetKeyDown(KeyCode.F) && Time.time >= nextSlash) {
-            nextSlash = Time.time + 0.67f;
+            nextSlash = Time.time + drone.SlashCooldown;
             animator.Play("SwordSlashAnimation", 0, 0f);
             Vector2 center = body.position + aim.normalized * 4f;
-            foreach (var target in Physics2D.OverlapCircleAll(center, 5f)) {
-                if (target.TryGetComponent(out Enemy1Behaviour enemy)) enemy.Hit();
-                if (target.CompareTag("EnemyBullet")) Destroy(target.gameObject);
-            }
+            DrawRing(ref slashRing, center, Item.SlashRadius, Color.cyan);
+            slashEnds = Time.time + 0.16f;
+            HitArea(center, Item.SlashRadius, true);
         }
     }
 
+    private LineRenderer mineRing, slashRing;
+    private float mineArms, mineEnds, slashEnds;
+    private readonly System.Collections.Generic.List<Collider2D> overlaps = new();
+    private readonly System.Collections.Generic.HashSet<Enemy1Behaviour> targets = new();
+
+    private bool HitArea(Vector2 center, float radius, bool blockShots) {
+        targets.Clear();
+        Physics2D.OverlapCircle(center, radius, ContactFilter2D.noFilter, overlaps);
+        foreach (var target in overlaps) {
+            var enemy = target.GetComponentInParent<Enemy1Behaviour>();
+            if (enemy && enemy.enabled && targets.Add(enemy)) enemy.Hit();
+            if (blockShots && target.CompareTag("EnemyBullet")) Destroy(target.gameObject);
+        }
+        return targets.Count > 0;
+    }
+
+    private void DrawRing(ref LineRenderer ring, Vector2 center, float radius, Color color) {
+        if (!ring) {
+            ring = new GameObject("Ability radius").AddComponent<LineRenderer>();
+            ring.sharedMaterial = playerSprite.sharedMaterial;
+            ring.sortingOrder = 10;
+            ring.loop = true;
+            ring.useWorldSpace = false;
+            ring.widthMultiplier = 0.18f;
+            ring.positionCount = 64;
+            for (int i = 0; i < ring.positionCount; i++) {
+                float angle = 2f * Mathf.PI * i / ring.positionCount;
+                ring.SetPosition(i, new Vector3(Mathf.Cos(angle), Mathf.Sin(angle)) * radius);
+            }
+        }
+        ring.transform.position = center;
+        ring.startColor = ring.endColor = color;
+        ring.enabled = true;
+    }
+
     private void FixedUpdate() {
+        if (mineRing && mineRing.enabled && Time.time >= mineArms && Time.time < mineEnds) {
+            mineRing.startColor = mineRing.endColor = Color.yellow;
+            if (HitArea(mineRing.transform.position, RunUpgrade.MineRadius, false))
+                mineRing.enabled = false;
+        }
         body.linearVelocity = dashRemaining > 0f ? dashVelocity : movement * moveSpeed;
         if (dashRemaining > 0f) {
             dashRemaining -= Time.fixedDeltaTime;
-            if (dashRemaining <= 0f) dashParticleSystem.Stop();
+            if (dashRemaining <= 0f) dashEffect.ReleaseDash();
         }
     }
 
     private void OnCollisionStay2D(Collision2D other) {
-        if (other.gameObject.CompareTag("Enemy")) TakeDamage(6f);
+        if (other.gameObject.CompareTag("Enemy")) TakeDamage(6);
     }
 
     private void OnCollisionEnter2D(Collision2D other) {
         if (other.gameObject.CompareTag("EnemyBullet")) {
             Destroy(other.gameObject);
-            TakeDamage(5f);
+            TakeDamage(5);
         }
     }
 
-    private void TakeDamage(float damage) {
+    private void TakeDamage(int damage) {
         if (gameOver || Time.time < protectedUntil) return;
         protectedUntil = Time.time + 0.75f;
-        health = Mathf.Max(0f, health - damage);
-        healthSlider.value = health;
-        if (health > 0f) return;
+        health.Damage(damage);
+        RefreshHealth();
+        if (health.Current > 0) return;
 
         gameOver = true;
         Time.timeScale = 0f;

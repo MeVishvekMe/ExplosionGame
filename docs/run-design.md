@@ -1,5 +1,9 @@
 # A twelve-minute run with an open end
 
+> The current prototype uses only the drone pistol. References below to shotgun perks, pellets and weapon switching are historical design notes and are excluded from the current build.
+
+> [Current prototype](prototype.md) · Endless waves, one choice after the first clear, separate best. The timed schedule and seven picks are deferred.
+
 [Refactor guide](README.md) / Proposed game rules
 
 Give players a reason to dash **toward** danger. A kill refunds dash, a slash can turn a volley around, and a good item can turn an escape route into an attack. Every two waves the player should have a new trick to try or a new pattern to read.

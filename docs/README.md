@@ -1,6 +1,10 @@
 # Blast n Dash · Refactor guide
 
-**Keep the kill-to-dash loop. Replace Overdrive with seven item choices.** The first time a player dashes away from a pack, the enemies chase them. With Wake Mine, the next dash leaves a trap. A kill from that trap restores dash and gives them an opening to dive back in.
+**[Continue on another PC](handoff.md)** · Current implementation, decisions, checks and open work. [Combat effects and DOTween](effects.md)
+
+> [Current prototype](prototype.md) · Endless waves, one choice after the first clear, separate best. The timed schedule and seven picks are deferred.
+
+**Deferred design study with seven choices across a run.** The first time a player dashes away from a pack, the enemies chase them. With Wake Mine, the next dash leaves a trap. A kill from that trap restores dash and gives them an opening to dive back in.
 
 [Open the interactive UI study](preview.html) in a desktop browser from the local checkout. Choose **Start run → item icons → one card → Pause** to see a sample build change. The tabs jump to individual examples. The study uses repository sprites and works offline. Its settings and illustrative combat never touch the Unity project.
 
@@ -27,18 +31,18 @@
 | 10:00–12:00 | Rescues end. Survive two final waves and make the seventh pick. |
 | 12:00 onward | Beat BigBig, bank the run or keep the build in endless. |
 
-The working assumption is a **ten-minute minimum for uninterrupted runs**. Voluntary exits remain available. Menus, drafts and lost focus do not advance combat. The proposed successful session is about 13–15 minutes including ordinary choice time. These are starting values to playtest. The game still uses its current endless waves and Overdrive.
+The working assumption is a **ten-minute minimum for uninterrupted runs**. Voluntary exits remain available. Menus, drafts and lost focus do not advance combat. The proposed successful session is about 13–15 minutes including ordinary choice time. These are starting values to playtest. The prototype retains endless waves and offers one upgrade.
 
 ## Visual direction
 
-Keep the navy grid, cyan actions, coral characters and yellow rewards. Use one font family for interface text, one button family and one set of spacing rules. Start with Kenney's CC0 UI Pack and the project's existing Liberation Sans. Confirm rights to retained project assets before commercial release. No external packs are bundled here.
+Keep the navy grid, cyan actions, coral characters and yellow rewards. Use one font family for interface text, one button family and one set of spacing rules. The [Unity hangar](ui.md) uses the existing Akira Expanded Demo font across the prototype. Confirm rights to retained project assets before commercial release. No external packs are bundled here.
 
 ![Proposed Home using the original characters](screens/home.png)
 
 ![Proposed combat HUD with readable health, wave time, ammunition, dash and slash states](screens/arena.png)
 
-## First playable milestone
+## Proposed timed milestone (deferred)
 
 Build only waves 1 and 2 first. Remove the fifth-kill effect, keep the dash refund, offer three working choices at 45 seconds and carry the chosen effect into the bird encounter. Test a held mouse button, a tab switch and a retry. Expand to the remaining waves once each choice feels distinct.
 
-All pages except the source audit describe a future refactor. The screens are browser mockups, not Unity captures. No runtime scripts, scenes, project settings or builds need to change to review these documents.
+The source audit records the original game. The prototype notes track implementation. The screens are browser mockups, not Unity captures. No runtime scripts, scenes, project settings or builds need to change to review these documents.

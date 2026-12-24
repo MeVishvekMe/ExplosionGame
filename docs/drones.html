@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blast n Dash · Drone preview</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090f19;color:#ebf6ff;font:18px system-ui;display:grid;place-items:center;min-height:100svh}
+main{text-align:center;width:min(92vw,640px)}
+small{color:#48e5ef;letter-spacing:.14em;font-weight:700}
+h1{font-size:clamp(36px,7vw,64px);margin:.3em 0}
+section{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(#1c2c4066 1px, transparent 1px),linear-gradient(90deg,#1c2c4066 1px,transparent 1px);background-size:32px 32px;background-position:center;padding:5%}
+img{width:50%;aspect-ratio:1}
+button{background:#19283c;color:#eef5ff;border:2px solid transparent;border-radius:14px;font:600 1em system-ui;cursor:pointer;padding:14px 0}
+section button{font-size:32px;width:56px;padding:4px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:20px 0}
+button:hover,button:focus-visible{border-color:#48e5ef}
+[aria-pressed=true]{background:#48e5ef;color:#091829}
+p{font-size:16px;color:#a4bcd0}
+</style>
+<main>
+<small>BLAST N DASH</small>
+<h1>Choose your drone</h1>
+<section>
+<button aria-label="Previous drone">‹</button>
+<img alt="Dart" src="screens/dart.svg">
+<button aria-label="Next drone">›</button>
+</section>
+<nav aria-label="Drone models"><button>Dart</button><button>Orbit</button><button>Bastion</button></nav>
+<p aria-live="polite"></p>
+</main>
+<script>
+const choices = [...document.querySelectorAll('nav button')];
+const ship = document.querySelector('img');
+let current = 0;
+function show(index) {
+  current = (index + choices.length) % choices.length;
+  const name = choices[current].textContent;
+  ship.alt = name;
+  ship.src = 'screens/' + name.toLowerCase() + '.svg';
+  choices.forEach((button,i)=>button.setAttribute('aria-pressed', i === current));
+  document.querySelector('p').textContent = name + ' · ' + (current + 1) + ' of 3 · Preview only';
+}
+choices.forEach((button,i)=>button.onclick=()=>show(i));
+document.querySelectorAll('section button').forEach((button,i)=>button.onclick=()=>show(current+(i?1:-1)));
+document.onkeydown = e => {
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    show(current+(e.key === 'ArrowRight'?1:-1));
+    if (choices.includes(document.activeElement)) choices[current].focus();
+  }
+};
+show(0);
+</script>
+</html>

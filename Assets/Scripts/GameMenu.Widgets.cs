@@ -57,7 +57,7 @@ public partial class GameMenu {
     }
 
     private TextMeshProUGUI CreateText(Transform parent, string name, string content, TMP_FontAsset font, float size,
-        Color color, TextAlignmentOptions align, FontStyles style = FontStyles.Normal, bool autoSize = false) {
+        Color color, TextAlignmentOptions align, FontStyles style = FontStyles.Normal, bool autoSize = true) {
         var rt = CreateRect(name, parent);
         var text = rt.gameObject.AddComponent<TextMeshProUGUI>();
         text.font = font;
@@ -65,7 +65,7 @@ public partial class GameMenu {
         text.fontSize = size;
         text.color = color;
         text.alignment = align;
-        text.fontStyle = style;
+        text.fontStyle = style & ~FontStyles.Bold;
         text.raycastTarget = false;
         text.richText = true;
         text.margin = Vector4.zero;
@@ -173,7 +173,7 @@ public partial class GameMenu {
         }
 
         var text = CreateText(content, "Label", label, bodyFont, fontSize, primary ? PrimaryText : Cream,
-            TextAlignmentOptions.Center, FontStyles.Bold, false);
+            TextAlignmentOptions.Center, FontStyles.Bold, true);
         text.textWrappingMode = TextWrappingModes.NoWrap;
 
         var button = root.gameObject.AddComponent<Button>();

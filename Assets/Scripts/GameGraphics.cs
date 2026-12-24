@@ -28,6 +28,7 @@ public class GameGraphics : MonoBehaviour {
     private bool initialized;
 
     public float RenderScalePercent => renderScalePercent;
+    public static bool GlowEnabled { get; private set; } = true;
     public bool BloomEnabled => bloomEnabled;
     public bool VignetteEnabled => vignetteEnabled;
 
@@ -107,6 +108,7 @@ public class GameGraphics : MonoBehaviour {
     }
 
     private void ApplyEffects() {
+        GlowEnabled = bloomEnabled;
         if (bloom != null) bloom.active = bloomEnabled;
         if (vignette != null) vignette.active = vignetteEnabled;
     }

@@ -9,6 +9,7 @@ public class EnemySpawnManager : MonoBehaviour {
     public GameObject bigBigPrefab;
 
     private readonly List<Enemy1Behaviour> living = new();
+    public IReadOnlyList<Enemy1Behaviour> Living => living;
     private PlayerMechanics player;
     private int wave;
     private float angle;
@@ -42,7 +43,11 @@ public class EnemySpawnManager : MonoBehaviour {
             while (CountLiving() > 0) yield return new WaitForSeconds(0.15f);
             // Give the player a safe breather, even if the last flyer just fired.
             foreach (var shot in GameObject.FindGameObjectsWithTag("EnemyBullet")) Destroy(shot);
+            if (wave == 1) {
+                foreach (var shot in GameObject.FindGameObjectsWithTag("Bullet")) Destroy(shot);
+            }
             player.ClearWave(rush ? 25 : 12);
+            if (wave == 1) GameMenu.Instance.OpenDraft();
             yield return new WaitForSeconds(2.25f);
         }
     }

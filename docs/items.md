@@ -1,5 +1,9 @@
 # Seven choices, nine items
 
+> The current prototype uses only the drone pistol. References below to shotgun perks, pellets and weapon switching are historical design notes and are excluded from the current build.
+
+> [Current prototype](prototype.md) · Endless waves, one choice after the first clear, separate best. The timed schedule and seven picks are deferred.
+
 [Refactor guide](README.md) / Proposed run items
 
 Replace Overdrive with a choice after waves **1, 2, 4, 6, 8, 10 and 12**. Stop combat, show three distinct items, take one, then resume. Nothing carries into a fresh run. Drop the fifth-kill trigger entirely. Every kill still gives one point and restores dash. The most satisfying item should change where you aim or when you move.

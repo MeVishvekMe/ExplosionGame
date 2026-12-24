@@ -34,105 +34,15 @@ public partial class GameMenu {
         backdropImage = overlayRoot.gameObject.AddComponent<Image>();
         backdropImage.color = Ink;
         backdropImage.raycastTarget = true;
-        BuildArena();
 
-        BuildHomePanel();
         BuildSettingsPanel();
         BuildControlsPanel();
         BuildPausedPanel();
         BuildGameOverPanel();
         BuildUtilities();
-        BuildPauseButton();
+        player.hud.pause.onClick.AddListener(Pause);
 
         overlayRoot.gameObject.SetActive(false);
-    }
-
-    // Decorative canvas objects only. No gameplay scripts or colliders run in the menu.
-    private void BuildArena() {
-        arena = CreateRect("Arena", overlayRoot);
-        Vector2 center = new Vector2(0.5f, 0.5f);
-        SetCentered(arena, center, center, new Vector2(420f, 0f), Vector2.one * 900f);
-
-        RectTransform Art(Transform root, string name, Sprite sprite, Color color, float x, float y, float w, float h, float angle = 0f) {
-            var image = CreateImage(root, name, sprite, color);
-            image.type = Image.Type.Simple;
-            image.preserveAspect = sprite != null;
-            SetCentered(image.rectTransform, center, center, new Vector2(x, y), new Vector2(w, h));
-            image.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
-            return image.rectTransform;
-        }
-
-        Color floor = Hex("#0B203D");
-        Color line = Hex("#194462");
-        foreach (float diameter in new[] { 890f, 670f, 450f }) {
-            Art(arena, "Boundary", spriteCircle, line, 0, 0, diameter, diameter);
-            Art(arena, "Floor", spriteCircle, floor, 0, 0, diameter - 8, diameter - 8);
-        }
-        for (int i = 0; i < 48; i++) {
-            float angle = i * 7.5f;
-            Vector2 p = Quaternion.Euler(0, 0, angle) * Vector3.right * 461f;
-            bool major = i % 6 == 0;
-            Art(arena, "Tick", null, major ? Cyan : line, p.x, p.y, major ? 28 : 10, 4, angle);
-        }
-
-        squad = CreateRect("Encounter", arena);
-        Stretch(squad);
-        void Actor(string name, Sprite sprite, float x, float y, float size, float angle) {
-            Art(squad, "Shadow", sprite, Ink, x, y - 14, size, size, angle);
-            Art(squad, name, sprite, Color.white, x, y, size, size, angle);
-        }
-
-        Actor("BigBig", menuBoss, 215, 220, 328, -9);
-        Actor("Chaser", menuEnemy, -269, 238, 139, -147);
-        Actor("Chaser", menuEnemy, 326, -163, 122, 94);
-        Actor("Chaser", menuEnemy, 183, -330, 88, 65);
-        Actor("Player", menuPlayer, -167, -158, 244, -44);
-        Art(squad, "Pistol", menuPistol, Color.white, -71, -62, 52, 154, -45);
-        shot = Art(squad, "Tracer", null, Yellow, 0, 0, 12, 48, -45);
-        rocket = Art(squad, "Rocket", menuRocket, Color.white, 0, 0, 68, 98, 135);
-        for (int i = 0; i < 8; i++) {
-            float angle = i * 45;
-            Vector2 p = Quaternion.Euler(0, 0, angle) * Vector3.right * 47f;
-            Art(squad, "Impact", null, i % 2 == 0 ? Yellow : Cream, 103 + p.x, 112 + p.y, 30, 7, angle);
-        }
-    }
-
-    private void AnimateArena() {
-        float t = Time.unscaledTime;
-        squad.anchoredPosition = new Vector2(0, 7 * Mathf.Sin(t * 1.6f));
-        float travel = Mathf.Repeat(t * 1.6f, 1f);
-        shot.anchoredPosition = new Vector2(3, 12) + Vector2.one * (travel * 91);
-        rocket.anchoredPosition = new Vector2(-55, 184) - Vector2.one * (Mathf.Repeat(t * 0.55f, 1f) * 165);
-    }
-
-    // ------------------------------------------------------------------
-    // Home
-    // ------------------------------------------------------------------
-    private void BuildHomePanel() {
-        const float cw = 653f;
-        var panel = CreatePanel(Screen.Home, "HomePanel", 768f, 768f, cw, cw);
-
-        CreateHeading(panel, panel.root, "Blast <color=#FF7175>n Dash</color>", 120f, 92f);
-
-        // Primary Play button
-        var play = CreateButton(panel.root, "PlayButton", "Play", true, cw, 111f, spriteIconPlay, 42f, 32f, StartGame);
-        playButton = play.button;
-        AddWidthItem(panel, play.root, cw);
-
-        // Secondary actions
-        CreateActionsRow(panel, panel.root, cw);
-
-        CreateMasterSlider(panel);
-
-        var record = CreateRect("Record", panel.root);
-        SetPreferredHeight(record, 48f);
-        AddWidthItem(panel, record, cw);
-        var trophy = CreateImage(record, "Trophy", spriteIconTrophy, Muted);
-        SetCentered(trophy.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(28, 28));
-        var label = CreateText(record, "Label", "Best score", bodyFont, 28f, Muted, TextAlignmentOptions.Left);
-        Stretch(label.rectTransform, 42f);
-        homeBestText = CreateText(record, "Score", PlayerPrefs.GetInt(BestKey, 0).ToString(), bodyFont, 32f, Cream, TextAlignmentOptions.Right, FontStyles.Bold);
-        Stretch(homeBestText.rectTransform);
     }
 
     private void CreateMasterSlider(PanelInfo panel) {
@@ -172,6 +82,7 @@ public partial class GameMenu {
         var panel = CreatePanel(Screen.Settings, "SettingsPanel", 653f, 730f, cw, 730f);
         CreateHeading(panel, panel.root, "Settings", 96f, 74f);
 
+        CreateMasterSlider(panel);
         var options = CreateRect("Options", panel.root);
         options.sizeDelta = new Vector2(cw, 608f);
         SetPreferredHeight(options, 608f);
@@ -238,10 +149,10 @@ public partial class GameMenu {
 
         string[,] rows = {
             { "Move", "WASD / Arrows" },
-            { "Aim and fire", "Hold left click" },
-            { "Dash", "Right click / Space" },
-            { "Slash / block shots", "F" },
-            { "Pistol / shotgun", "1 / 2" },
+            { "Aim and fire", "Hold LMB" },
+            { "Dash", "RMB / Space" },
+            { "Slash / block", "F" },
+            { "Magazine", "6 rounds" },
             { "Reload", "R" },
             { "Pause", "Esc / P" }
         };
@@ -267,8 +178,8 @@ public partial class GameMenu {
         }
 
         var tip = CreateText(panel.root, "Tip",
-            "Kills recharge your dash. Every fifth kill grants six seconds of rapid fire with unlimited ammo.",
-            bodyFont, 26f, TipSoft, TextAlignmentOptions.Center, FontStyles.Normal, false);
+            "Kills restore dash. Slash blocks shots. After wave 1, click a perk or use arrows and Enter.",
+            bodyFont, 26f, TipSoft, TextAlignmentOptions.Center, FontStyles.Normal, true);
         tip.textWrappingMode = TextWrappingModes.Normal;
         tip.lineSpacing = 8f;
         tip.rectTransform.sizeDelta = new Vector2(cw, 104f);
@@ -325,15 +236,12 @@ public partial class GameMenu {
         overScoreText = CreateStatCard(stats.transform, "Score");
         overBestText = CreateStatCard(stats.transform, "Best");
 
-        var retry = CreateButton(panel.root, "RetryButton", "Play again", true, cw, 111f, spriteIconPlay, 42f, 32f, PlayAgain);
+        var retry = CreateButton(panel.root, "RetryButton", "Choose drone", true, cw, 111f, spriteIconPlay, 42f, 32f, GoHome);
         overRetryButton = retry.button;
         AddWidthItem(panel, retry.root, cw);
 
-        var home = CreateButton(panel.root, "HomeButton", "Main menu", false, cw, 84f, null, 30f, 0f, GoHome);
-        AddWidthItem(panel, home.root, cw);
-
-        var tip = CreateText(panel.root, "RestartTip", "Press R or Enter to restart", bodyFont, 25f, TipSoft,
-            TextAlignmentOptions.Center, FontStyles.Normal, false);
+        var tip = CreateText(panel.root, "RestartTip", "R or Enter to choose your next drone", bodyFont, 25f, TipSoft,
+            TextAlignmentOptions.Center, FontStyles.Normal, true);
         tip.rectTransform.sizeDelta = new Vector2(cw, 36f);
         SetPreferredHeight(tip.rectTransform, 36f);
         AddWidthItem(panel, tip.rectTransform, cw);
@@ -395,16 +303,5 @@ public partial class GameMenu {
         soundUtilityImage = sound.icon;
 
         CreateSquareButton(utilities, "FullscreenButton", 73f, 5f, spriteIconFullscreen, 36f, ToggleFullscreen);
-    }
-
-    private void BuildPauseButton() {
-        var canvasRect = (RectTransform)menuCanvas.transform;
-        var pause = CreateSquareButton(canvasRect, "PauseButton", 58f, 5f, spriteIconPause, 26f, Pause);
-        pauseButtonRoot = pause.root;
-        pauseButtonRoot.anchorMin = pauseButtonRoot.anchorMax = new Vector2(1f, 1f);
-        pauseButtonRoot.pivot = new Vector2(1f, 1f);
-        pauseButtonRoot.anchoredPosition = new Vector2(-508.8f, -21.1f);
-        pauseButtonRoot.sizeDelta = new Vector2(58f, 63f);
-        pauseButtonRoot.gameObject.SetActive(false);
     }
 }

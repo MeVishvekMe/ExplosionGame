@@ -1,8 +1,10 @@
-# Blast n Dash today
+# Blast n Dash before the prototype
+
+> [Current prototype](prototype.md) · Endless waves, one choice after the first clear, separate best. The timed schedule and seven picks are deferred.
 
 [Refactor guide](README.md) / Current game
 
-This is a source audit of revision `fc09bf8` and the local project. The proposals in the other pages have **not** shipped. These notes describe what the code and serialized assets say. Check the running game before drawing conclusions about difficulty, clipping or player behavior.
+This is a source audit of revision `fc09bf8` before the first-clear prototype. These notes describe what the code and serialized assets say. Check the running game before drawing conclusions about difficulty, clipping or player behavior.
 
 ## What gives the game its identity
 

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Playroom Web Game"
+  short_description: "Build and review games against Playroom standards"
+  default_prompt: "Use $playroom-web-game to build or review this game against the Playroom standards."
